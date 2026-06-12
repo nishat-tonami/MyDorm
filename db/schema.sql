@@ -1,26 +1,40 @@
 CREATE DATABASE IF NOT EXISTS mydorm;
 USE mydorm;
 
+-- Users table (auth for all roles)
 CREATE TABLE IF NOT EXISTS users (
-  id            INT AUTO_INCREMENT PRIMARY KEY,
-  name          VARCHAR(100) NOT NULL,
-  email         VARCHAR(100) NOT NULL UNIQUE,
-  password_hash VARCHAR(255) NOT NULL,
-  role          ENUM('student', 'admin') NOT NULL DEFAULT 'student',
-  created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  id                  INT AUTO_INCREMENT PRIMARY KEY,
+  login_id            VARCHAR(50)  NOT NULL UNIQUE,
+  name                VARCHAR(100) NOT NULL,
+  password_hash       VARCHAR(255) NOT NULL,
+  role                ENUM('student', 'admin') NOT NULL DEFAULT 'student',
+  is_default_password BOOLEAN DEFAULT TRUE,
+  created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Student academic metadata
 CREATE TABLE IF NOT EXISTS students (
-  id           INT AUTO_INCREMENT PRIMARY KEY,
-  user_id      INT         NOT NULL UNIQUE,
-  reg_number   VARCHAR(20) NOT NULL UNIQUE,
-  department   VARCHAR(100),
-  session      VARCHAR(20),
-  phone        VARCHAR(20),
-  photo_path   VARCHAR(255),
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT          NOT NULL UNIQUE,
+  reg_number VARCHAR(20)  NOT NULL UNIQUE,
+  email      VARCHAR(100) NOT NULL UNIQUE,
+  department VARCHAR(100),
+  session    VARCHAR(20),
+  phone      VARCHAR(20),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS otp_verifications (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  user_id    INT         NOT NULL,
+  otp_hash   VARCHAR(255) NOT NULL,
+  expires_at DATETIME    NOT NULL,
+  used       BOOLEAN     DEFAULT FALSE,
+  created_at TIMESTAMP   DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Physical structure
 CREATE TABLE IF NOT EXISTS buildings (
   id          INT AUTO_INCREMENT PRIMARY KEY,
   name        VARCHAR(100) NOT NULL,
@@ -30,9 +44,9 @@ CREATE TABLE IF NOT EXISTS buildings (
 
 CREATE TABLE IF NOT EXISTS blocks (
   id           INT AUTO_INCREMENT PRIMARY KEY,
-  building_id  INT          NOT NULL,
+  building_id  INT         NOT NULL,
   name         VARCHAR(100) NOT NULL,
-  block_prefix VARCHAR(5)   NOT NULL,
+  block_prefix VARCHAR(5)  NOT NULL,
   created_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (building_id) REFERENCES buildings(id) ON DELETE CASCADE
 );
@@ -54,15 +68,17 @@ CREATE TABLE IF NOT EXISTS beds (
   FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE
 );
 
+-- Applications (one per student enforced by UNIQUE)
 CREATE TABLE IF NOT EXISTS applications (
   id         INT AUTO_INCREMENT PRIMARY KEY,
   student_id INT NOT NULL UNIQUE,
-  status     ENUM('pending','approved','rejected','allocated','waitlisted') NOT NULL DEFAULT 'pending',
+  status     ENUM('pending', 'approved', 'rejected', 'allocated', 'waitlisted') NOT NULL DEFAULT 'pending',
   applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
 );
 
+-- Allocations (no unique_active_bed constraint — handled in transaction)
 CREATE TABLE IF NOT EXISTS allocations (
   id         INT AUTO_INCREMENT PRIMARY KEY,
   student_id INT  NOT NULL,
@@ -70,11 +86,11 @@ CREATE TABLE IF NOT EXISTS allocations (
   status     ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
   start_date DATE NOT NULL,
   end_date   DATE,
-  UNIQUE KEY unique_active_bed (bed_id, status),
   FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
   FOREIGN KEY (bed_id)     REFERENCES beds(id)     ON DELETE CASCADE
 );
 
+-- Room change requests
 CREATE TABLE IF NOT EXISTS room_change_requests (
   id             INT AUTO_INCREMENT PRIMARY KEY,
   student_id     INT  NOT NULL,
@@ -86,6 +102,7 @@ CREATE TABLE IF NOT EXISTS room_change_requests (
   FOREIGN KEY (current_bed_id) REFERENCES beds(id)     ON DELETE CASCADE
 );
 
+-- Complaints
 CREATE TABLE IF NOT EXISTS complaints (
   id          INT AUTO_INCREMENT PRIMARY KEY,
   student_id  INT          NOT NULL,
