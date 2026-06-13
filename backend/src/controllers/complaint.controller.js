@@ -49,3 +49,43 @@ export const getMyComplaints = async (req, res) => {
     res.status(500).json({ message: 'Server error', error: err.message });
   }
 };
+
+// Admin will view all complaints
+export const getAllComplaints = async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT c.id, c.subject, c.description, c.status,
+              c.created_at, c.updated_at,
+              s.reg_number, u.name AS student_name
+       FROM complaints c
+       JOIN students s ON c.student_id = s.id
+       JOIN users u    ON s.user_id    = u.id
+       ORDER BY c.created_at DESC`
+    );
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ message: 'Server error', error: err.message });
+  }
+};
+
+export const updateComplaintStatus = async (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body;
+  const allowed = ['pending','in_progress','resolved'];
+
+  if(!allowed.includes(status))
+    return res.status(400).json({ message: 'Status must be pending,in_progress or resolved' });
+
+  try {
+    const [result] = await pool.query(
+      'UPDATE complaints SET status = ? WHERE id = ?',
+      [status, id]
+    );
+    if(result.affectedRows === 0)
+      return res.status(404).json({ message: 'Complaint not found' });
+
+    res.json({ message: 'Complaint status updated' });
+  } catch (err) {
+    res.status(500).json({ message: 'Server error', error: err.message });
+  }
+};
