@@ -4,6 +4,8 @@ import roomRoutes from './routes/room.routes.js';
 import authRoutes from './routes/auth.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import studentRoutes from './routes/student.routes.js';
+import complaintRoutes from './routes/complaint.routes.js';
+
 
 const app = express();
 app.use(cors());
@@ -14,6 +16,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/admin', roomRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/student', studentRoutes);
+app.use('/api/complaints', complaintRoutes);
+app.use('/api/admin/complaints', complaintRoutes);
 
 app.get('/', (req, res) => {
   res.json({ message: 'MyDorm API is running' });
