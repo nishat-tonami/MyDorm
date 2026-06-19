@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash       VARCHAR(255) NOT NULL,
   role                ENUM('student', 'admin') NOT NULL DEFAULT 'student',
   is_default_password BOOLEAN DEFAULT TRUE,
-  created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  is_active           BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 -- Student academic metadata
@@ -73,6 +74,7 @@ CREATE TABLE IF NOT EXISTS applications (
   id         INT AUTO_INCREMENT PRIMARY KEY,
   student_id INT NOT NULL UNIQUE,
   status     ENUM('pending', 'approved', 'rejected', 'allocated', 'waitlisted') NOT NULL DEFAULT 'pending',
+  reject_reason TEXT NULL,
   applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE

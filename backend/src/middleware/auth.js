@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import pool from '../config/db.js';
 
 export const verifyToken = (req, res, next) => {
     const authHeader = req.headers.authorization;
@@ -21,4 +22,30 @@ export const requireRole = (role) => (req, res, next) => {
     if (req.user.role !== role)
         return res.status(403).json({ message: 'Access denied' });
     next();
+};
+
+export const requirePasswordChanged = async (req, res, next) => {
+    try {
+        const [rows] = await pool.query(
+            'SELECT is_default_password FROM users WHERE id = ?',
+            [req.user.id]
+        );
+
+        if (rows.length === 0)
+            return res.status(404).json({ message: 'User not found' });
+
+        if (rows[0].is_default_password) {
+            return res.status(403).json({
+                message: 'You must change your default password first'
+            });
+        }
+
+        next();
+
+    } catch (err) {
+        res.status(500).json({
+            message: 'Server error',
+            error: err.message
+        });
+    }
 };
