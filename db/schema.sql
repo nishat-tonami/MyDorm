@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS applications (
   id         INT AUTO_INCREMENT PRIMARY KEY,
   student_id INT NOT NULL UNIQUE,
   status     ENUM('pending', 'approved', 'rejected', 'allocated', 'waitlisted') NOT NULL DEFAULT 'pending',
-  reject_reason TEXT NULL,
+  rejection_reason TEXT NULL,
   applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
