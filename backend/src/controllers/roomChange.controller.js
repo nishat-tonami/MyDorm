@@ -132,3 +132,137 @@ export const getAvailableBeds = async (req, res) => {
     res.status(500).json({ message: 'Server error', error: err.message });
   }
 };
+
+// Admin approves room change & assigns new bed
+export const approveRoomChange = async (req, res) => {
+  const { id } = req.params;
+  const { new_bed_id } = req.body;
+
+  if(!new_bed_id)
+    return res.status(400).json({ message: 'new_bed_id is required' });
+
+  const conn = await pool.getConnection();
+
+  try {
+    await conn.beginTransaction();
+
+    const [requestRows] = await conn.query(
+      `SELECT r.*, s.email, u.name
+       FROM room_change_requests r
+       JOIN students s ON r.student_id = s.id
+       JOIN users u    ON s.user_id    = u.id
+       WHERE r.id = ? AND r.status = 'pending'`,
+      [id]
+    );
+    if (requestRows.length === 0) {
+      await conn.rollback();
+      return res.status(404).json({ message: 'Pending room change request not found' });
+    }
+    const request = requestRows[0];
+
+    const [bedRows] = await conn.query(
+      `SELECT b.id, b.bed_number, ro.room_number, bl.block_prefix, bu.name AS building_name
+       FROM beds b
+       JOIN rooms ro     ON b.room_id      = ro.id
+       JOIN blocks bl    ON ro.block_id    = bl.id
+       JOIN buildings bu ON bl.building_id = bu.id
+       WHERE b.id = ? AND b.status = 'available'`,
+      [new_bed_id]
+    );
+    if(bedRows.length === 0) {
+      await conn.rollback();
+      return res.status(400).json({ message: 'Selected bed is not available' });
+    }
+    const newBed = bedRows[0];
+
+    await conn.query(
+      `UPDATE allocations SET status = 'inactive', end_date = CURDATE()
+       WHERE student_id = ? AND status = 'active'`,
+      [request.student_id]
+    );
+
+    await conn.query(
+      `UPDATE beds SET status = 'available' WHERE id = ?`,
+      [request.current_bed_id]
+    );
+
+    await conn.query(
+      `INSERT INTO allocations (student_id, bed_id, status, start_date)
+       VALUES (?, ?, 'active', CURDATE())`,
+      [request.student_id, new_bed_id]
+    );
+
+    await conn.query(
+      `UPDATE beds SET status = 'occupied' WHERE id = ?`,
+      [new_bed_id]
+    );
+
+    await conn.query(
+      `UPDATE room_change_requests SET status = 'approved' WHERE id = ?`,
+      [id]
+    );
+
+    await conn.commit();
+
+    try {
+      await sendMail(
+        request.email,
+        'Room Change Approved',
+        `Dear ${request.name},\n\nYour room change request has been approved.\n\nNew allocation: Room ${newBed.room_number}, Block ${newBed.block_prefix}, Bed ${newBed.bed_number}, ${newBed.building_name}.\n\nRegards,\nMyDorm Administration`
+      );
+    } catch (mailErr) {
+      console.error('Room change approval email failed:', mailErr.message);
+    }
+
+    res.json({ message: 'Room change approved successfully' });
+
+  } catch (err) {
+    await conn.rollback();
+    res.status(500).json({ message: 'Server error', error: err.message });
+  } finally {
+    conn.release();
+  }
+};
+
+// Admin rejects room change with a reason
+export const rejectRoomChange = async (req, res) => {
+  const { id } = req.params;
+  const { reason } = req.body;
+
+  if (!reason || !reason.trim())
+    return res.status(400).json({ message: 'Rejection reason is required' });
+
+  try {
+    const [requestRows] = await pool.query(
+      `SELECT r.id, s.email, u.name
+       FROM room_change_requests r
+       JOIN students s ON r.student_id = s.id
+       JOIN users u    ON s.user_id    = u.id
+       WHERE r.id = ? AND r.status = 'pending'`,
+      [id]
+    );
+    if (requestRows.length === 0)
+      return res.status(404).json({ message: 'Pending room change request not found' });
+
+    const request = requestRows[0];
+
+    await pool.query(
+      `UPDATE room_change_requests SET status = 'rejected' WHERE id = ?`,
+      [id]
+    );
+
+    try {
+      await sendMail(
+        request.email,
+        'Room Change Request Rejected',
+        `Dear ${request.name},\n\nYour room change request has been rejected.\n\nReason:\n${reason}\n\nPlease contact the dorm office if you need further clarification.\n\nRegards,\nMyDorm Administration`
+      );
+    } catch (mailErr) {
+      console.error('Room change rejection email failed:', mailErr.message);
+    }
+
+    res.json({ message: 'Room change request rejected' });
+  } catch (err) {
+    res.status(500).json({ message: 'Server error', error: err.message });
+  }
+};
