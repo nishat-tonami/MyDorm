@@ -14,12 +14,16 @@ app.use(cors());
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);
+
 app.use('/api/admin', roomRoutes);
 app.use('/api/admin', adminRoutes);
+
 app.use('/api/student', studentRoutes);
 app.use('/api/complaints', complaintRoutes);
 app.use('/api/admin/complaints', complaintRoutes);
 app.use('/api/room-changes', roomChangeRoutes);
+
+app.use('/api/admin/room-changes', roomChangeRoutes);
 
 
 app.get('/', (req, res) => {

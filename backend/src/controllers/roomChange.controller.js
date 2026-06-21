@@ -71,3 +71,64 @@ export const getMyRoomChangeRequests = async (req, res) => {
     res.status(500).json({ message: 'Server error', error: err.message });
   }
 };
+
+// Here admin views all room change reqs
+export const getAllRoomChangeRequests = async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT r.id, r.reason, r.status, r.created_at,
+              u.name AS student_name, s.reg_number,
+              b.bed_number, ro.room_number, bl.block_prefix, bu.name AS building_name
+       FROM room_change_requests r
+       JOIN students s   ON r.student_id     = s.id
+       JOIN users u      ON s.user_id        = u.id
+       JOIN beds b       ON r.current_bed_id = b.id
+       JOIN rooms ro     ON b.room_id        = ro.id
+       JOIN blocks bl    ON ro.block_id      = bl.id
+       JOIN buildings bu ON bl.building_id   = bu.id
+       ORDER BY r.created_at DESC`
+    );
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ message: 'Server error', error: err.message });
+  }
+};
+
+// Admin gets available beds (optionally filtered using building id and block id)
+export const getAvailableBeds = async (req, res) => {
+  const { building_id, block_id, floor } = req.query;
+
+  try {
+    let query = `
+      SELECT b.id AS bed_id, b.bed_number,
+             ro.room_number, ro.floor, bl.block_prefix, bl.id AS block_id,
+             bu.name AS building_name, bu.id AS building_id
+      FROM beds b
+      JOIN rooms ro     ON b.room_id      = ro.id
+      JOIN blocks bl    ON ro.block_id    = bl.id
+      JOIN buildings bu ON bl.building_id = bu.id
+      WHERE b.status = 'available'
+    `;
+    const params = [];
+
+    if(building_id) {
+      query += ' AND bu.id = ?';
+      params.push(building_id);
+    }
+    if(block_id) {
+      query += ' AND bl.id = ?';
+      params.push(block_id);
+    }
+    if(floor) {
+      query += ' AND ro.floor = ?';
+      params.push(floor);
+    }
+
+    query += ' ORDER BY bu.name, bl.block_prefix, ro.floor, ro.room_number, b.bed_number';
+
+    const [rows] = await pool.query(query, params);
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ message: 'Server error', error: err.message });
+  }
+};
