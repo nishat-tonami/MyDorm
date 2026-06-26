@@ -1,5 +1,5 @@
 import express from 'express';
-import { createStudent, getApplications, reviewApplication, deleteStudent } from '../controllers/admin.controller.js';
+import { createStudent, getApplications, reviewApplication, deleteStudent, allocateBed } from '../controllers/admin.controller.js';
 import { verifyToken, requireRole } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -18,6 +18,13 @@ router.get(
 );
 
 router.put(
+    '/applications/:id/allocate',
+    verifyToken,
+    requireRole('admin'),
+    allocateBed
+);
+
+router.put(
     '/applications/:id',
     verifyToken,
     requireRole('admin'),
@@ -30,5 +37,6 @@ router.delete(
     requireRole('admin'),
     deleteStudent
 );
+
 
 export default router;

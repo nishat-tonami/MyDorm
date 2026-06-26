@@ -1,6 +1,5 @@
 import pool from '../config/db.js';
 
-// Ekhane auto 4 blocks (A,B,C,D) create hoy
 export const addBuilding = async (req, res) => {
   const { name, description, num_floors, rooms_per_block_per_floor, beds_per_room } = req.body;
 
