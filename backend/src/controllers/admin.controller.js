@@ -139,7 +139,7 @@ export const getApplications = async (req, res) => {
         query += ` ORDER BY a.applied_at DESC`;
 
         const [applications] = await pool.query(query, params);
-        
+
         const formattedApplications = applications.map(app => {
             if (app.status !== 'rejected') {
                 delete app.rejection_reason;
@@ -299,11 +299,11 @@ JOIN users u
     ON s.user_id = u.id
 WHERE s.reg_number = ?`, [regNumber]);
 
-      if(students.length === 0) {
-        return res.status(404).json({
-            message: 'Student not found'
-        });
-      }
+        if (students.length === 0) {
+            return res.status(404).json({
+                message: 'Student not found'
+            });
+        }
 
         const student = students[0];
 
@@ -375,70 +375,16 @@ WHERE student_id = ?
 ORDER BY created_at DESC`, [student.student_id]);
 
 
-return res.status(200).json({
-    student,
-    currentAllocation,
-    applications: formattedApplications,
-    roomChangeRequests,
-    complaints
-});
+        return res.status(200).json({
+            student,
+            currentAllocation,
+            applications: formattedApplications,
+            roomChangeRequests,
+            complaints
+        });
 
     } catch (err) {
         return res.status(500).json({
-            message: 'Server error',
-            error: err.message
-        });
-    }
-};
-
-export const deleteStudent = async (req, res) => {
-    const { id } = req.params;
-
-    try {
-        const [students] = await pool.query(
-            `
-            SELECT
-                s.id,
-                s.user_id,
-                u.name,
-                u.is_active
-            FROM students s
-            JOIN users u
-                ON s.user_id = u.id
-            WHERE s.id = ?
-            `,
-            [id]
-        );
-
-        if (students.length === 0) {
-            return res.status(404).json({
-                message: 'Student not found'
-            });
-        }
-
-        const student = students[0];
-
-        if (!student.is_active) {
-            return res.status(400).json({
-                message: 'Student account is already deactivated'
-            });
-        }
-
-        await pool.query(
-            `
-            UPDATE users
-            SET is_active = FALSE
-            WHERE id = ?
-            `,
-            [student.user_id]
-        );
-
-        res.status(200).json({
-            message: 'Student account deactivated successfully'
-        });
-
-    } catch (err) {
-        res.status(500).json({
             message: 'Server error',
             error: err.message
         });
@@ -615,6 +561,60 @@ export const promoteWaitlistedApplication = async (req, res) => {
 
         res.status(500).json({
             message: 'Internal server error'
+        });
+    }
+};
+
+export const deleteStudent = async (req, res) => {
+    const { id } = req.params;
+
+    try {
+        const [students] = await pool.query(
+            `
+            SELECT
+                s.id,
+                s.user_id,
+                u.name,
+                u.is_active
+            FROM students s
+            JOIN users u
+                ON s.user_id = u.id
+            WHERE s.id = ?
+            `,
+            [id]
+        );
+
+        if (students.length === 0) {
+            return res.status(404).json({
+                message: 'Student not found'
+            });
+        }
+
+        const student = students[0];
+
+        if (!student.is_active) {
+            return res.status(400).json({
+                message: 'Student account is already deactivated'
+            });
+        }
+
+        await pool.query(
+            `
+            UPDATE users
+            SET is_active = FALSE
+            WHERE id = ?
+            `,
+            [student.user_id]
+        );
+
+        res.status(200).json({
+            message: 'Student account deactivated successfully'
+        });
+
+    } catch (err) {
+        res.status(500).json({
+            message: 'Server error',
+            error: err.message
         });
     }
 };
