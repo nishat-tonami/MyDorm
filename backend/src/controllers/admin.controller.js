@@ -324,3 +324,127 @@ export const deleteStudent = async (req, res) => {
         });
     }
 };
+
+export const allocateBed = async (req, res) => {
+    const applicationId = req.params.id;
+    const { bed_id, start_date } = req.body;
+
+    if (!bed_id || !start_date) {
+        return res.status(400).json({
+            message: 'bed_id and start_date are required'
+        });
+    }
+
+    const conn = await pool.getConnection();
+
+    try {
+        await conn.beginTransaction();
+
+        // Get application
+        const [applications] = await conn.query(
+            `
+            SELECT
+                a.id,
+                a.status,
+                a.student_id
+            FROM applications a
+            WHERE a.id = ?
+            FOR UPDATE
+            `,
+            [applicationId]
+        );
+
+        if (applications.length === 0) {
+            await conn.rollback();
+
+            return res.status(404).json({
+                message: 'Application not found'
+            });
+        }
+
+        const application = applications[0];
+
+        if (application.status !== 'approved') {
+            await conn.rollback();
+
+            return res.status(400).json({
+                message: 'Only approved applications can be allocated'
+            });
+        }
+
+        // Lock bed row
+        const [beds] = await conn.query(
+            `
+            SELECT *
+            FROM beds
+            WHERE id = ?
+            AND status = 'available'
+            FOR UPDATE
+            `,
+            [bed_id]
+        );
+
+        if (beds.length === 0) {
+            await conn.rollback();
+
+            return res.status(409).json({
+                message: 'Bed is not available'
+            });
+        }
+
+        // Create allocation
+        await conn.query(
+            `
+            INSERT INTO allocations
+                (student_id, bed_id, status, start_date)
+            VALUES
+                (?, ?, 'active', ?)
+            `,
+            [
+                application.student_id,
+                bed_id,
+                start_date
+            ]
+        );
+
+        // Mark bed occupied
+        await conn.query(
+            `
+            UPDATE beds
+            SET status = 'occupied'
+            WHERE id = ?
+            `,
+            [bed_id]
+        );
+
+        // Mark application allocated
+        await conn.query(
+            `
+            UPDATE applications
+            SET status = 'allocated'
+            WHERE id = ?
+            `,
+            [applicationId]
+        );
+
+        await conn.commit();
+        res.status(200).json({
+            message: 'Bed allocated successfully',
+            allocation: {
+                student_id: application.student_id,
+                bed_id,
+                start_date
+            }
+        });
+
+    } catch (err) {
+        await conn.rollback();
+
+        res.status(500).json({
+            message: 'Server error',
+            error: err.message
+        });
+    } finally {
+        conn.release();
+    }
+};
