@@ -139,8 +139,15 @@ export const getApplications = async (req, res) => {
         query += ` ORDER BY a.applied_at DESC`;
 
         const [applications] = await pool.query(query, params);
+        
+        const formattedApplications = applications.map(app => {
+            if (app.status !== 'rejected') {
+                delete app.rejection_reason;
+            }
+            return app;
+        });
 
-        res.status(200).json(applications);
+        res.status(200).json(formattedApplications);
 
     } catch (err) {
         res.status(500).json({
@@ -268,6 +275,119 @@ MyDorm Administration
         });
     } finally {
         conn.release();
+    }
+};
+
+export const getStudentDetails = async (req, res) => {
+    try {
+        const { regNumber } = req.params;
+
+        // find student
+        const [students] = await pool.query(`SELECT
+    u.id AS user_id,
+    u.name,
+    u.role,
+    u.is_active,
+    s.id AS student_id,
+    s.reg_number,
+    s.email,
+    s.department,
+    s.session,
+    s.phone
+FROM students s
+JOIN users u
+    ON s.user_id = u.id
+WHERE s.reg_number = ?`, [regNumber]);
+
+      if(students.length === 0) {
+        return res.status(404).json({
+            message: 'Student not found'
+        });
+      }
+
+        const student = students[0];
+
+        // current allocation
+        const [currentAllocations] = await pool.query(`SELECT
+    a.id AS allocation_id,
+    a.start_date,
+    b.name AS building,
+    bl.name AS block,
+    r.room_number,
+    bd.bed_number
+FROM allocations a
+JOIN beds bd
+    ON a.bed_id = bd.id
+JOIN rooms r
+    ON bd.room_id = r.id
+JOIN blocks bl
+    ON r.block_id = bl.id
+JOIN buildings b
+    ON bl.building_id = b.id
+WHERE a.student_id = ?
+AND a.status = 'active'
+LIMIT 1`, [student.student_id]);
+
+        const currentAllocation =
+            currentAllocations.length > 0
+                ? currentAllocations[0]
+                : null;
+
+        // applications
+
+        const [applications] = await pool.query(`SELECT  id,
+    status,
+    rejection_reason,
+    applied_at
+FROM applications
+WHERE student_id = ?
+ORDER BY applied_at DESC`, [student.student_id]);
+
+        const formattedApplications = applications.map(app => {
+            if (app.status !== 'rejected') {
+                delete app.rejection_reason;
+            }
+
+            return app;
+        });
+
+        // room changes
+
+        const [roomChangeRequests] = await pool.query(`SELECT
+    id,
+    reason,
+    status,
+    created_at
+FROM room_change_requests
+WHERE student_id = ?
+ORDER BY created_at DESC`, [student.student_id]);
+
+
+        // complaints
+
+        const [complaints] = await pool.query(`SELECT id,
+    subject,
+    description,
+    status,
+    created_at
+FROM complaints
+WHERE student_id = ?
+ORDER BY created_at DESC`, [student.student_id]);
+
+
+return res.status(200).json({
+    student,
+    currentAllocation,
+    applications: formattedApplications,
+    roomChangeRequests,
+    complaints
+});
+
+    } catch (err) {
+        return res.status(500).json({
+            message: 'Server error',
+            error: err.message
+        });
     }
 };
 
@@ -446,5 +566,55 @@ export const allocateBed = async (req, res) => {
         });
     } finally {
         conn.release();
+    }
+};
+
+export const promoteWaitlistedApplication = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const [applications] = await pool.query(
+            `
+      SELECT id, status
+      FROM applications
+      WHERE id = ?
+      `,
+            [id]
+        );
+
+        if (applications.length === 0) {
+            return res.status(404).json({
+                message: 'Application not found'
+            });
+        }
+
+        const application = applications[0];
+
+        if (application.status !== 'waitlisted') {
+            return res.status(400).json({
+                message:
+                    'Only waitlisted applications can be promoted'
+            });
+        }
+
+        await pool.query(
+            `
+      UPDATE applications
+      SET status = 'pending'
+      WHERE id = ?
+      `,
+            [id]
+        );
+
+        res.json({
+            message:
+                'Application promoted to pending successfully'
+        });
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            message: 'Internal server error'
+        });
     }
 };
