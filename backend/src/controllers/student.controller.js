@@ -24,15 +24,30 @@ export const applyForSeat = async (req, res) => {
         if (results.length !== 0)
             return res.status(409).json({ message: 'You have already applied for a seat' });
 
+        const [availableBeds] = await pool.query(
+            `
+             SELECT COUNT(*) AS count
+             FROM beds
+             WHERE status = 'available'
+            `
+        );
+
+        const applicationStatus =
+            availableBeds[0].count > 0
+                ? 'pending'
+                : 'waitlisted';
 
         await pool.query(
             'INSERT INTO applications (student_id, status) VALUES (?, ?)',
-            [studentId, 'pending']
+            [studentId, applicationStatus]
         );
 
-        res.status(201).json({
-            message: 'Application submitted successfully',
-            status: 'pending'
+        return res.status(201).json({
+            message:
+                applicationStatus === 'pending'
+                    ? 'Application submitted successfully'
+                    : 'Application submitted and added to waitlist',
+            status: applicationStatus
         });
 
     } catch (err) {
