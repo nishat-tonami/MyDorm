@@ -6,6 +6,7 @@ import adminRoutes from './routes/admin.routes.js';
 import studentRoutes from './routes/student.routes.js';
 import complaintRoutes from './routes/complaint.routes.js';
 import roomChangeRoutes from './routes/roomChange.routes.js';
+import allocationRoutes from './routes/allocation.routes.js';
 
 
 const app = express();
@@ -24,6 +25,7 @@ app.use('/api/admin/complaints', complaintRoutes);
 app.use('/api/room-changes', roomChangeRoutes);
 
 app.use('/api/admin/room-changes', roomChangeRoutes);
+app.use('/api/student/allocation', allocationRoutes);
 
 
 app.get('/', (req, res) => {
