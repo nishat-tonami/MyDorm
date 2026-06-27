@@ -569,54 +569,72 @@ export const promoteWaitlistedApplication = async (req, res) => {
 
 export const deleteStudent = async (req, res) => {
     const { id } = req.params;
+    const conn = await pool.getConnection();
 
     try {
-        const [students] = await pool.query(
-            `
-            SELECT
-                s.id,
-                s.user_id,
-                u.name,
-                u.is_active
-            FROM students s
-            JOIN users u
-                ON s.user_id = u.id
-            WHERE s.id = ?
-            `,
+        await conn.beginTransaction();
+
+        const [students] = await conn.query(
+            `SELECT s.id, s.user_id, u.name, u.is_active
+             FROM students s
+             JOIN users u ON s.user_id = u.id
+             WHERE s.id = ?`,
             [id]
         );
 
         if (students.length === 0) {
-            return res.status(404).json({
-                message: 'Student not found'
-            });
+            await conn.rollback();
+            return res.status(404).json({ message: 'Student not found' });
         }
 
         const student = students[0];
 
         if (!student.is_active) {
-            return res.status(400).json({
-                message: 'Student account is already deactivated'
-            });
+            await conn.rollback();
+            return res.status(400).json({ message: 'Student account is already deactivated' });
         }
 
-        await pool.query(
-            `
-            UPDATE users
-            SET is_active = FALSE
-            WHERE id = ?
-            `,
+        // Check for active allocation
+        const [allocations] = await conn.query(
+            `SELECT id, bed_id FROM allocations 
+             WHERE student_id = ? AND status = 'active'`,
+            [student.id]
+        );
+
+        if (allocations.length > 0) {
+            const allocation = allocations[0];
+
+            // Close the allocation
+            await conn.query(
+                `UPDATE allocations 
+                 SET status = 'inactive', end_date = CURDATE() 
+                 WHERE id = ?`,
+                [allocation.id]
+            );
+
+            // Free the bed
+            await conn.query(
+                `UPDATE beds SET status = 'available' WHERE id = ?`,
+                [allocation.bed_id]
+            );
+        }
+
+        // Deactivate the account
+        await conn.query(
+            `UPDATE users SET is_active = FALSE WHERE id = ?`,
             [student.user_id]
         );
+
+        await conn.commit();
 
         res.status(200).json({
             message: 'Student account deactivated successfully'
         });
 
     } catch (err) {
-        res.status(500).json({
-            message: 'Server error',
-            error: err.message
-        });
+        await conn.rollback();
+        res.status(500).json({ message: 'Server error', error: err.message });
+    } finally {
+        conn.release();
     }
 };
