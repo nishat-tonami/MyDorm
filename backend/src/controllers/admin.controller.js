@@ -257,6 +257,22 @@ MyDorm Administration
             );
         }
 
+        if (status === 'approved') {
+            const subject = 'Dorm Seat Application Approved';
+
+            const text = `
+Dear ${application.name},
+
+Good news! Your dorm seat application has been approved.
+
+You will receive another email once a bed has been allocated to you.
+
+Regards,
+MyDorm Administration
+`;
+    await sendMail(application.email, subject, text);
+}
+
         await conn.commit();
 
         res.status(200).json({
@@ -406,14 +422,18 @@ export const allocateBed = async (req, res) => {
     try {
         await conn.beginTransaction();
 
-        // Get application
+        // Get application + student email/name for the eventual email
         const [applications] = await conn.query(
             `
             SELECT
                 a.id,
                 a.status,
-                a.student_id
+                a.student_id,
+                s.email,
+                u.name
             FROM applications a
+            JOIN students s ON a.student_id = s.id
+            JOIN users u    ON s.user_id    = u.id
             WHERE a.id = ?
             FOR UPDATE
             `,
@@ -422,29 +442,25 @@ export const allocateBed = async (req, res) => {
 
         if (applications.length === 0) {
             await conn.rollback();
-
-            return res.status(404).json({
-                message: 'Application not found'
-            });
+            return res.status(404).json({ message: 'Application not found' });
         }
 
         const application = applications[0];
 
         if (application.status !== 'approved') {
             await conn.rollback();
-
-            return res.status(400).json({
-                message: 'Only approved applications can be allocated'
-            });
+            return res.status(400).json({ message: 'Only approved applications can be allocated' });
         }
 
-        // Lock bed row
+        // Lock bed row, get bed + room + block + building info for email
         const [beds] = await conn.query(
             `
-            SELECT *
-            FROM beds
-            WHERE id = ?
-            AND status = 'available'
+            SELECT bd.id, bd.bed_number, r.room_number, bl.name AS block, b.name AS building
+            FROM beds bd
+            JOIN rooms r   ON bd.room_id  = r.id
+            JOIN blocks bl ON r.block_id  = bl.id
+            JOIN buildings b ON bl.building_id = b.id
+            WHERE bd.id = ? AND bd.status = 'available'
             FOR UPDATE
             `,
             [bed_id]
@@ -452,48 +468,38 @@ export const allocateBed = async (req, res) => {
 
         if (beds.length === 0) {
             await conn.rollback();
-
-            return res.status(409).json({
-                message: 'Bed is not available'
-            });
+            return res.status(409).json({ message: 'Bed is not available' });
         }
+        const bed = beds[0];
 
-        // Create allocation
         await conn.query(
-            `
-            INSERT INTO allocations
-                (student_id, bed_id, status, start_date)
-            VALUES
-                (?, ?, 'active', ?)
-            `,
-            [
-                application.student_id,
-                bed_id,
-                start_date
-            ]
+            `INSERT INTO allocations (student_id, bed_id, status, start_date)
+             VALUES (?, ?, 'active', ?)`,
+            [application.student_id, bed_id, start_date]
         );
 
-        // Mark bed occupied
         await conn.query(
-            `
-            UPDATE beds
-            SET status = 'occupied'
-            WHERE id = ?
-            `,
+            `UPDATE beds SET status = 'occupied' WHERE id = ?`,
             [bed_id]
         );
 
-        // Mark application allocated
         await conn.query(
-            `
-            UPDATE applications
-            SET status = 'allocated'
-            WHERE id = ?
-            `,
+            `UPDATE applications SET status = 'allocated' WHERE id = ?`,
             [applicationId]
         );
 
         await conn.commit();
+
+        try {
+            await sendMail(
+                application.email,
+                'Dorm Seat Allocated',
+                `Dear ${application.name},\n\nA bed has been allocated to you.\n\nDetails:\nBuilding: ${bed.building}\nBlock: ${bed.block}\nRoom: ${bed.room_number}\nBed: ${bed.bed_number}\nStart Date: ${start_date}\n\nRegards,\nMyDorm Administration`
+            );
+        } catch (mailErr) {
+            console.error('Allocation email failed:', mailErr.message);
+        }
+
         res.status(200).json({
             message: 'Bed allocated successfully',
             allocation: {
@@ -505,11 +511,7 @@ export const allocateBed = async (req, res) => {
 
     } catch (err) {
         await conn.rollback();
-
-        res.status(500).json({
-            message: 'Server error',
-            error: err.message
-        });
+        res.status(500).json({ message: 'Server error', error: err.message });
     } finally {
         conn.release();
     }
