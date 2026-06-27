@@ -1,4 +1,5 @@
 import pool from '../config/db.js';
+import { sendMail } from '../utils/mailer.js';
 
 export const submitComplaint = async (req, res) => {
   const { subject, description } = req.body;
@@ -68,21 +69,47 @@ export const getAllComplaints = async (req, res) => {
   }
 };
 
+
 export const updateComplaintStatus = async (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
-  const allowed = ['pending','in_progress','resolved'];
+  const allowed = ['pending', 'in_progress', 'resolved'];
 
-  if(!allowed.includes(status))
-    return res.status(400).json({ message: 'Status must be pending,in_progress or resolved' });
+  if (!allowed.includes(status))
+    return res.status(400).json({ message: 'Status must be pending, in_progress or resolved' });
 
   try {
+
+    const [complaintRows] = await pool.query(
+      `SELECT c.id, c.subject, s.email, u.name
+       FROM complaints c
+       JOIN students s ON c.student_id = s.id
+       JOIN users u    ON s.user_id    = u.id
+       WHERE c.id = ?`,
+      [id]
+    );
+    if (complaintRows.length === 0)
+      return res.status(404).json({ message: 'Complaint not found' });
+
+    const complaint = complaintRows[0];
+
     const [result] = await pool.query(
       'UPDATE complaints SET status = ? WHERE id = ?',
       [status, id]
     );
-    if(result.affectedRows === 0)
+    if (result.affectedRows === 0)
       return res.status(404).json({ message: 'Complaint not found' });
+
+    // Email only when meaningfully updated (in_progress or resolved)
+    try {
+      await sendMail(
+        complaint.email,
+        'Complaint Status Update',
+        `Dear ${complaint.name},\n\nYour complaint "${complaint.subject}" status has been updated to: ${status}.\n\nRegards,\nMyDorm Administration`
+      );
+    } catch (mailErr) {
+      console.error('Complaint status email failed:', mailErr.message);
+    }
 
     res.json({ message: 'Complaint status updated' });
   } catch (err) {
