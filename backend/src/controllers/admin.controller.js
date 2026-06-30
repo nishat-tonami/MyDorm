@@ -16,21 +16,12 @@ const REVIEWABLE_STATUSES = [
 ];
 
 export const createStudent = async (req, res) => {
-    const {
-        login_id,
-        name,
-        reg_number,
-        email,
-        department,
-        session,
-        phone
-    } = req.body;
+    const { login_id, name, reg_number, email, department, session, phone } = req.body;
 
-    if (!login_id || !name || !reg_number || !email) {
+    if(!login_id || !name || !reg_number || !email)
         return res.status(400).json({
             message: 'login_id, name, reg_number and email are required'
         });
-    }
 
     const conn = await pool.getConnection();
 
@@ -41,60 +32,42 @@ export const createStudent = async (req, res) => {
             'SELECT id FROM users WHERE login_id = ?',
             [login_id]
         );
-
-        if (existing.length > 0) {
+        if(existing.length > 0) {
             await conn.rollback();
+            return res.status(409).json({ message: 'login_id already exists' });
+        }
 
-            return res.status(409).json({
-                message: 'login_id already exists'
-            });
+        const [existingEmail] = await conn.query(
+            'SELECT id FROM users WHERE email = ?',
+            [email]
+        );
+        if(existingEmail.length > 0) {
+            await conn.rollback();
+            return res.status(409).json({ message: 'Email already exists' });
         }
 
         const passwordHash = await bcrypt.hash(reg_number, 10);
 
+    
         const [userResult] = await conn.query(
-            `
-            INSERT INTO users
-                (login_id, name, password_hash, role, is_default_password)
-            VALUES
-                (?, ?, ?, 'student', TRUE)
-            `,
-            [login_id, name, passwordHash]
+            `INSERT INTO users (login_id, name, email, password_hash, role,is_default_password)
+             VALUES (?, ?, ?, ?, 'student', TRUE)`,
+            [login_id, name, email, passwordHash]
         );
-
         const userId = userResult.insertId;
 
         await conn.query(
-            `
-            INSERT INTO students
-                (user_id, reg_number, email, department, session, phone)
-            VALUES
-                (?, ?, ?, ?, ?, ?)
-            `,
-            [
-                userId,
-                reg_number,
-                email,
-                department || null,
-                session || null,
-                phone || null
-            ]
+            `INSERT INTO students (user_id, reg_number, department, session, phone)
+             VALUES (?, ?, ?, ?, ?)`,
+            [userId, reg_number, department || null, session || null, phone || null]
         );
 
         await conn.commit();
-
-        res.status(201).json({
-            message: 'Student account created successfully',
-            userId
-        });
+        res.status(201).json({ message: 'Student account created successfully', userId });
 
     } catch (err) {
         await conn.rollback();
-
-        res.status(500).json({
-            message: 'Server error',
-            error: err.message
-        });
+        res.status(500).json({ message: 'Server error', error: err.message });
     } finally {
         conn.release();
     }
@@ -120,7 +93,7 @@ export const getApplications = async (req, res) => {
                 s.reg_number,
                 s.department,
                 s.session,
-                s.email,
+                u.email,
                 u.name
             FROM applications a
             JOIN students s
@@ -185,7 +158,7 @@ export const reviewApplication = async (req, res) => {
             SELECT
                 a.id,
                 a.status,
-                s.email,
+                u.email,
                 s.reg_number,
                 u.name
             FROM applications a
@@ -306,7 +279,7 @@ export const getStudentDetails = async (req, res) => {
     u.is_active,
     s.id AS student_id,
     s.reg_number,
-    s.email,
+    u.email,
     s.department,
     s.session,
     s.phone
@@ -429,7 +402,7 @@ export const allocateBed = async (req, res) => {
                 a.id,
                 a.status,
                 a.student_id,
-                s.email,
+                u.email,
                 u.name
             FROM applications a
             JOIN students s ON a.student_id = s.id

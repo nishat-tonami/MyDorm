@@ -147,7 +147,7 @@ export const approveRoomChange = async (req, res) => {
     await conn.beginTransaction();
 
     const [requestRows] = await conn.query(
-      `SELECT r.*, s.email, u.name
+      `SELECT r.*, u.email, u.name
        FROM room_change_requests r
        JOIN students s ON r.student_id = s.id
        JOIN users u    ON s.user_id    = u.id
@@ -234,7 +234,7 @@ export const rejectRoomChange = async (req, res) => {
 
   try {
     const [requestRows] = await pool.query(
-      `SELECT r.id, s.email, u.name
+      `SELECT r.id, u.email, u.name
        FROM room_change_requests r
        JOIN students s ON r.student_id = s.id
        JOIN users u    ON s.user_id    = u.id

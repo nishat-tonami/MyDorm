@@ -1,11 +1,11 @@
 CREATE DATABASE IF NOT EXISTS mydorm;
 USE mydorm;
 
--- Users table (auth for all roles)
 CREATE TABLE IF NOT EXISTS users (
   id                  INT AUTO_INCREMENT PRIMARY KEY,
   login_id            VARCHAR(50)  NOT NULL UNIQUE,
   name                VARCHAR(100) NOT NULL,
+  email               VARCHAR(100) NOT NULL UNIQUE,
   password_hash       VARCHAR(255) NOT NULL,
   role                ENUM('student', 'admin') NOT NULL DEFAULT 'student',
   is_default_password BOOLEAN DEFAULT TRUE,
@@ -13,12 +13,10 @@ CREATE TABLE IF NOT EXISTS users (
   is_active           BOOLEAN NOT NULL DEFAULT TRUE
 );
 
--- Student academic metadata
 CREATE TABLE IF NOT EXISTS students (
   id         INT AUTO_INCREMENT PRIMARY KEY,
-  user_id    INT          NOT NULL UNIQUE,
-  reg_number VARCHAR(20)  NOT NULL UNIQUE,
-  email      VARCHAR(100) NOT NULL UNIQUE,
+  user_id    INT         NOT NULL UNIQUE,
+  reg_number VARCHAR(20) NOT NULL UNIQUE,
   department VARCHAR(100),
   session    VARCHAR(20),
   phone      VARCHAR(20),

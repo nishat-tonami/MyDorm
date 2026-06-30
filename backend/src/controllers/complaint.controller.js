@@ -81,7 +81,7 @@ export const updateComplaintStatus = async (req, res) => {
   try {
 
     const [complaintRows] = await pool.query(
-      `SELECT c.id, c.subject, s.email, u.name
+      `SELECT c.id, c.subject, u.email, u.name
        FROM complaints c
        JOIN students s ON c.student_id = s.id
        JOIN users u    ON s.user_id    = u.id
