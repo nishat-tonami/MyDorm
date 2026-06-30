@@ -5,7 +5,7 @@ export const applyForSeat = async (req, res) => {
     const userId = req.user.id;
     try {
         const [rows] = await pool.query(
-            `SELECT s.*, u.name FROM students s
+            `SELECT s.*, u.name,u.email FROM students s
              JOIN users u ON s.user_id = u.id
              WHERE s.user_id = ?`,
             [userId]

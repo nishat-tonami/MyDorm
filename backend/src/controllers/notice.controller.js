@@ -15,12 +15,10 @@ export const createNotice = async (req, res) => {
             [adminId, title, content]
         );
 
-        // Email all active students
         const [students] = await pool.query(
-            `SELECT s.email, u.name
-             FROM students s
-             JOIN users u ON s.user_id = u.id
-             WHERE u.is_active = TRUE`
+          `SELECT u.email, u.name
+           FROM users u
+           WHERE u.is_active = TRUE AND u.role = 'student'`
         );
 
         for (const student of students) {
