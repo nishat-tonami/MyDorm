@@ -1,0 +1,10 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Inter:wght@400;500;600&display=swap');
+
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #CC3D4B;
+  --color-primary-hover: #b8303d;
+  --font-heading: "Playfair Display", serif;
+  --font-body: "Inter", sans-serif;
+}
