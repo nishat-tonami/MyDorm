@@ -33,6 +33,19 @@ CREATE TABLE IF NOT EXISTS otp_verifications (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS refresh_tokens (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  user_id     INT NOT NULL,
+  role                ENUM('student', 'admin') NOT NULL DEFAULT 'student',
+  token_hash  VARCHAR(255) NOT NULL,
+  family_id   VARCHAR(36) NOT NULL,
+  status      ENUM('active', 'rotated', 'revoked') NOT NULL DEFAULT 'active',
+  expires_at  DATETIME NOT NULL,
+  created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  user_agent  VARCHAR(255),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 -- Physical structure
 CREATE TABLE IF NOT EXISTS buildings (
   id          INT AUTO_INCREMENT PRIMARY KEY,

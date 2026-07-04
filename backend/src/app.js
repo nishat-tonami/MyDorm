@@ -7,10 +7,13 @@ import studentRoutes from './routes/student.routes.js';
 import complaintRoutes from './routes/complaint.routes.js';
 import roomChangeRoutes from './routes/roomChange.routes.js';
 import allocationRoutes from './routes/allocation.routes.js';
-
+import cookieParser from 'cookie-parser';
 
 const app = express();
-app.use(cors());
+app.use(cors({
+  origin: 'http://localhost:3000', 
+}));
+app.use(cookieParser());
 
 app.use(express.json());
 
