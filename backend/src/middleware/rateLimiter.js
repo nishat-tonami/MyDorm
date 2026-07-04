@@ -11,6 +11,17 @@ export const loginLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Max 20 refresh attempts per IP per 15 minutes
+export const refreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: {
+    message: 'Too many refresh attempts from this IP. Please try again later.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // Max 3 OTP requests per IP per 15 minutes
 export const otpLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,

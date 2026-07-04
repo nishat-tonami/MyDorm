@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import pool from '../config/db.js';
 
-export const verifyToken = (req, res, next) => {
+export const verifyToken = async (req, res, next) => {
     const authHeader = req.headers.authorization;
 
     if (!authHeader || !authHeader.startsWith('Bearer '))
@@ -11,8 +11,33 @@ export const verifyToken = (req, res, next) => {
 
     try {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        req.user = decoded;
+
+        const [rows] = await pool.query(
+            `SELECT id, role, is_active
+     FROM users
+     WHERE id = ?`,
+            [decoded.userId]
+        );
+
+        if (rows.length === 0) {
+            return res.status(401).json({
+                message: 'Invalid token'
+            });
+        }
+
+        if (!rows[0].is_active) {
+            return res.status(403).json({
+                message: 'Account has been deactivated'
+            });
+        }
+
+        req.user = {
+            id: rows[0].id,
+            role: rows[0].role
+        };
+
         next();
+
     } catch (err) {
         return res.status(401).json({ message: 'Invalid or expired token' });
     }

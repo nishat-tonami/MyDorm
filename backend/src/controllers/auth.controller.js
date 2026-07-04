@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { sendMail } from '../utils/mailer.js';
+import { createAndSendOtp } from '../utils/otp.js';
 
 export const login = async (req, res) => {
     const { login_id, password } = req.body;
@@ -31,22 +32,133 @@ export const login = async (req, res) => {
 
         if (!match)
             return res.status(401).json({ message: 'Invalid credentials' });
-
-        const token = jwt.sign(
-            { id: user.id, role: user.role, is_default_password: user.is_default_password },
+          
+        const accessToken = jwt.sign(
+            { userId: user.id, role: user.role },
             process.env.JWT_SECRET,
-            { expiresIn: '1d' }
+            { expiresIn: '15m' }
         );
 
-        res.json({
-            token,
-            role: user.role,
-            is_default_password: user.is_default_password,
-            mustChangePassword: user.is_default_password
+        const rawRefreshToken = crypto.randomBytes(40).toString('hex');
+        const tokenHash = crypto.createHash('sha256').update(rawRefreshToken).digest('hex');
+        const familyId = crypto.randomUUID();
+        const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+
+        await pool.query(
+            `INSERT INTO refresh_tokens (user_id, role, token_hash, family_id, status, expires_at, user_agent)
+     VALUES (?, ?, ?, ?, 'active', ?, ?)`,
+            [user.id, user.role, tokenHash, familyId, expiresAt, req.headers['user-agent']]
+        );
+
+        res.cookie('refreshToken', rawRefreshToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'strict',
+            maxAge: 7 * 24 * 60 * 60 * 1000
         });
+
+        res.json({ accessToken, user: { id: user.id, name: user.name, role: user.role } });
+
 
     } catch (err) {
         res.status(500).json({ message: 'Server error', error: err.message });
+    }
+};
+
+export const refresh = async (req, res) => {
+
+    const rawToken = req.cookies.refreshToken;
+    if (!rawToken) return res.status(401).json({ error: 'No refresh token' });
+    
+    try {
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+    const [rows] = await pool.query(
+        `SELECT * FROM refresh_tokens WHERE token_hash = ?`,
+        [tokenHash]
+    );
+    const tokenRow = rows[0];
+
+    if (!tokenRow) {
+        res.clearCookie('refreshToken');
+        return res.status(401).json({ error: 'Invalid refresh token' });
+    }
+
+    if (new Date(tokenRow.expires_at) < new Date()) {
+        res.clearCookie('refreshToken');
+        return res.status(401).json({ error: 'Refresh token expired, please log in again' });
+    }
+
+    if (tokenRow.status === 'rotated' || tokenRow.status === 'revoked') {
+        await pool.query(
+            `UPDATE refresh_tokens SET status = 'revoked' WHERE family_id = ?`,
+            [tokenRow.family_id]
+        );
+        res.clearCookie('refreshToken');
+        return res.status(401).json({ error: 'Session compromised, please log in again' });
+    }
+
+    const newRawToken = crypto.randomBytes(40).toString('hex');
+    const newTokenHash = crypto.createHash('sha256').update(newRawToken).digest('hex');
+
+    await pool.query(`UPDATE refresh_tokens SET status = 'rotated' WHERE id = ?`, [tokenRow.id]);
+
+    await pool.query(
+        `INSERT INTO refresh_tokens (user_id, role, token_hash, family_id, status, expires_at, user_agent)
+     VALUES (?, ?, ?, ?, 'active', ?, ?)`,
+        [tokenRow.user_id, tokenRow.role, newTokenHash, tokenRow.family_id, tokenRow.expires_at, req.headers['user-agent']]
+    );
+
+    const accessToken = jwt.sign(
+        { userId: tokenRow.user_id,
+        role: tokenRow.role
+         },
+        process.env.JWT_SECRET,
+        { expiresIn: '15m' }
+    );
+
+    res.cookie('refreshToken', newRawToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 7 * 24 * 60 * 60 * 1000
+    });
+
+    res.json({ accessToken });
+
+   } catch (err) {
+
+    res.status(500).json({ message: 'Server error', error: err.message });
+   }
+};
+
+export const logout = async (req, res) => {
+    const rawToken = req.cookies.refreshToken;
+
+    if (!rawToken) {
+        res.clearCookie('refreshToken');
+        return res.json({ message: 'Logged out successfully' });
+    }
+
+    try {
+    const tokenHash = crypto
+        .createHash('sha256')
+        .update(rawToken)
+        .digest('hex');
+
+    await pool.query(
+        `UPDATE refresh_tokens
+         SET status = 'revoked'
+         WHERE token_hash = ?`,
+        [tokenHash]
+    );
+
+    res.clearCookie('refreshToken');
+
+    return res.json({ message: 'Logged out successfully' });
+
+} catch (err) {
+    return res.status(500).json({ message: 'Server error', error: err.message });
     }
 };
 
@@ -67,37 +179,24 @@ export const requestOtp = async (req, res) => {
 
         const email = userRows[0].email;
 
-        const [existing] = await pool.query(
-            `SELECT id FROM otp_verifications
-             WHERE user_id = ? AND used = FALSE AND expires_at > NOW()
-             LIMIT 1`,
-            [userId]
-        );
-
-        if (existing.length > 0)
-            return res.status(429).json({
-                message: 'An OTP has already been sent. Please wait for it to expire.'
-            });
-
-        const otp = crypto.randomInt(100000, 1000000).toString();
-        const otpHash = await bcrypt.hash(otp, 10);
-        const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
-
-        await pool.query(
-            `INSERT INTO otp_verifications (user_id, otp_hash, expires_at) VALUES (?, ?, ?)`,
-            [userId, otpHash, expiresAt]
-        );
-
-        await sendMail(
+        await createAndSendOtp({
+            userId,
             email,
-            'MyDorm — Your OTP',
-            `Your OTP is ${otp}. It expires in 10 minutes. Do not share it with anyone.`
-        );
+            subject: 'MyDorm Account Activation OTP',
+            message: 'Use the following OTP to activate your account.'
+        });
 
-        res.status(200).json({ message: 'OTP sent to your email' });
+        return res.status(200).json({
+            message: 'OTP sent successfully'
+        });
 
     } catch (err) {
-        res.status(500).json({ message: 'Server error', error: err.message });
+        return res.status(err.status || 500).json({
+            message:
+                err.status
+                    ? err.message
+                    : 'Internal server error'
+        });
     }
 };
 
@@ -296,9 +395,8 @@ export const updatePassword = async (req, res) => {
         });
 
     } catch (err) {
-        res.status(500).json({
-            message: 'Server error',
-            error: err.message
+        res.status(err.status || 500).json({
+            message: err.message
         });
     }
 };
@@ -324,39 +422,24 @@ export const forgotPassword = async (req, res) => {
 
         const user = userRows[0];
 
-        const [existing] = await pool.query(
-            `SELECT id FROM otp_verifications
-             WHERE user_id = ? AND used = FALSE AND expires_at > NOW()
-             LIMIT 1`,
-            [user.id]
-        );
+        await createAndSendOtp({
+            userId: user.id,
+            email: user.email,
+            subject: 'MyDorm Password Reset OTP',
+            message: 'Use the following OTP to reset your password.'
+        });
 
-        if (existing.length > 0)
-            return res.status(429).json({
-                message: 'An OTP has already been sent. Please wait for it to expire before requesting another.'
-            });
-
-        const otp = crypto.randomInt(100000, 1000000).toString();
-        const otpHash = await bcrypt.hash(otp, 10);
-        const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
-
-        await pool.query(
-            `INSERT INTO otp_verifications (user_id, otp_hash, expires_at) VALUES (?, ?, ?)`,
-            [user.id, otpHash, expiresAt]
-        );
-
-        await sendMail(
-            user.email,
-            'MyDorm — Password Reset OTP',
-            `Dear ${user.name},\n\nYou requested a password reset for your MyDorm account.\n\nYour OTP is: ${otp}\n\nThis OTP expires in 10 minutes. Do not share it with anyone.\n\nIf you did not request this, please ignore this email.\n\nRegards,\nMyDorm Administration`
-        );
-
-        res.status(200).json({
-            message: 'If an account with this login_id exists, an OTP has been sent to the registered email'
+        return res.status(200).json({
+            message: 'OTP sent successfully'
         });
 
     } catch (err) {
-        res.status(500).json({ message: 'Server error', error: err.message });
+        return res.status(err.status || 500).json({
+            message:
+                err.status
+                    ? err.message
+                    : 'Internal server error'
+        });
     }
 };
 
@@ -430,7 +513,12 @@ export const resetPassword = async (req, res) => {
 
     } catch (err) {
         await conn.rollback();
-        res.status(500).json({ message: 'Server error', error: err.message });
+        return res.status(err.status || 500).json({
+            message:
+                err.status
+                    ? err.message
+                    : 'Internal server error'
+        });
     } finally {
         conn.release();
     }
