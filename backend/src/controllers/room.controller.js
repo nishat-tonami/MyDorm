@@ -98,12 +98,25 @@ export const getBuildings = async (req, res) => {
 export const deleteBuilding = async (req, res) => {
   const { id } = req.params;
   try {
-    const [result] = await pool.query(
-      'DELETE FROM buildings WHERE id = ?',
+    const [occupied] = await pool.query(
+      `SELECT COUNT(*) AS count
+       FROM beds b
+       JOIN rooms r  ON b.room_id = r.id
+       JOIN blocks bl ON r.block_id = bl.id
+       WHERE bl.building_id = ? AND b.status = 'occupied'`,
       [id]
     );
+
+    if (occupied[0].count > 0) {
+      return res.status(409).json({
+        message: `Cannot delete building: ${occupied[0].count} bed(s) are currently occupied. Reassign or vacate students first.`
+      });
+    }
+
+    const [result] = await pool.query('DELETE FROM buildings WHERE id = ?', [id]);
     if (result.affectedRows === 0)
       return res.status(404).json({ message: 'Building not found' });
+
     res.json({ message: 'Building and all its blocks, rooms and beds deleted' });
   } catch (err) {
     res.status(500).json({ message: 'Server error', error: err.message });
