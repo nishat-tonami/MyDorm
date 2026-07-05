@@ -32,7 +32,7 @@ export const login = async (req, res) => {
 
         if (!match)
             return res.status(401).json({ message: 'Invalid credentials' });
-          
+
         const accessToken = jwt.sign(
             { userId: user.id, role: user.role },
             process.env.JWT_SECRET,
@@ -69,67 +69,82 @@ export const refresh = async (req, res) => {
 
     const rawToken = req.cookies.refreshToken;
     if (!rawToken) return res.status(401).json({ error: 'No refresh token' });
-    
+
     try {
-    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+        const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
 
-    const [rows] = await pool.query(
-        `SELECT * FROM refresh_tokens WHERE token_hash = ?`,
-        [tokenHash]
-    );
-    const tokenRow = rows[0];
-
-    if (!tokenRow) {
-        res.clearCookie('refreshToken');
-        return res.status(401).json({ error: 'Invalid refresh token' });
-    }
-
-    if (new Date(tokenRow.expires_at) < new Date()) {
-        res.clearCookie('refreshToken');
-        return res.status(401).json({ error: 'Refresh token expired, please log in again' });
-    }
-
-    if (tokenRow.status === 'rotated' || tokenRow.status === 'revoked') {
-        await pool.query(
-            `UPDATE refresh_tokens SET status = 'revoked' WHERE family_id = ?`,
-            [tokenRow.family_id]
+        const [rows] = await pool.query(
+            `SELECT rt.*, u.is_active
+             FROM refresh_tokens rt
+             JOIN users u ON rt.user_id = u.id
+             WHERE rt.token_hash = ?`,
+             [tokenHash]
         );
-        res.clearCookie('refreshToken');
-        return res.status(401).json({ error: 'Session compromised, please log in again' });
-    }
 
-    const newRawToken = crypto.randomBytes(40).toString('hex');
-    const newTokenHash = crypto.createHash('sha256').update(newRawToken).digest('hex');
+        const tokenRow = rows[0];
 
-    await pool.query(`UPDATE refresh_tokens SET status = 'rotated' WHERE id = ?`, [tokenRow.id]);
+        if (!tokenRow) {
+            res.clearCookie('refreshToken');
+            return res.status(401).json({ error: 'Invalid refresh token' });
+        }
 
-    await pool.query(
-        `INSERT INTO refresh_tokens (user_id, role, token_hash, family_id, status, expires_at, user_agent)
+        if (!tokenRow.is_active) {
+            await pool.query(
+                `UPDATE refresh_tokens SET status = 'revoked' WHERE family_id = ?`,
+                [tokenRow.family_id]
+            );
+
+            res.clearCookie('refreshToken');
+            return res.status(403).json({ error: 'Account has been deactivated' });
+        }
+
+        if (new Date(tokenRow.expires_at) < new Date()) {
+            res.clearCookie('refreshToken');
+            return res.status(401).json({ error: 'Refresh token expired, please log in again' });
+        }
+
+        if (tokenRow.status === 'rotated' || tokenRow.status === 'revoked') {
+            await pool.query(
+                `UPDATE refresh_tokens SET status = 'revoked' WHERE family_id = ?`,
+                [tokenRow.family_id]
+            );
+            res.clearCookie('refreshToken');
+            return res.status(401).json({ error: 'Session compromised, please log in again' });
+        }
+
+        const newRawToken = crypto.randomBytes(40).toString('hex');
+        const newTokenHash = crypto.createHash('sha256').update(newRawToken).digest('hex');
+
+        await pool.query(`UPDATE refresh_tokens SET status = 'rotated' WHERE id = ?`, [tokenRow.id]);
+
+        await pool.query(
+            `INSERT INTO refresh_tokens (user_id, role, token_hash, family_id, status, expires_at, user_agent)
      VALUES (?, ?, ?, ?, 'active', ?, ?)`,
-        [tokenRow.user_id, tokenRow.role, newTokenHash, tokenRow.family_id, tokenRow.expires_at, req.headers['user-agent']]
-    );
+            [tokenRow.user_id, tokenRow.role, newTokenHash, tokenRow.family_id, tokenRow.expires_at, req.headers['user-agent']]
+        );
 
-    const accessToken = jwt.sign(
-        { userId: tokenRow.user_id,
-        role: tokenRow.role
-         },
-        process.env.JWT_SECRET,
-        { expiresIn: '15m' }
-    );
+        const accessToken = jwt.sign(
+            {
+                userId: tokenRow.user_id,
+                role: tokenRow.role
+            },
+            process.env.JWT_SECRET,
+            { expiresIn: '15m' }
+        );
 
-    res.cookie('refreshToken', newRawToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        maxAge: 7 * 24 * 60 * 60 * 1000
-    });
+        res.cookie('refreshToken', newRawToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'strict',
+            maxAge: 7 * 24 * 60 * 60 * 1000
+        });
 
-    res.json({ accessToken });
+        res.json({ accessToken });
 
-   } catch (err) {
+    } catch (err) {
 
-    res.status(500).json({ message: 'Server error', error: err.message });
-   }
+        res.status(500).json({ message: 'Server error', error: err.message });
+    }
 };
 
 export const logout = async (req, res) => {
@@ -141,24 +156,24 @@ export const logout = async (req, res) => {
     }
 
     try {
-    const tokenHash = crypto
-        .createHash('sha256')
-        .update(rawToken)
-        .digest('hex');
+        const tokenHash = crypto
+            .createHash('sha256')
+            .update(rawToken)
+            .digest('hex');
 
-    await pool.query(
-        `UPDATE refresh_tokens
+        await pool.query(
+            `UPDATE refresh_tokens
          SET status = 'revoked'
          WHERE token_hash = ?`,
-        [tokenHash]
-    );
+            [tokenHash]
+        );
 
-    res.clearCookie('refreshToken');
+        res.clearCookie('refreshToken');
 
-    return res.json({ message: 'Logged out successfully' });
+        return res.json({ message: 'Logged out successfully' });
 
-} catch (err) {
-    return res.status(500).json({ message: 'Server error', error: err.message });
+    } catch (err) {
+        return res.status(500).json({ message: 'Server error', error: err.message });
     }
 };
 
@@ -413,7 +428,7 @@ export const forgotPassword = async (req, res) => {
             [login_id]
         );
 
-    
+
         if (userRows.length === 0 || !userRows[0].is_active) {
             return res.status(200).json({
                 message: 'If an account with this login_id exists, an OTP has been sent to the registered email'
@@ -493,7 +508,7 @@ export const resetPassword = async (req, res) => {
             return res.status(400).json({ message: 'OTP is invalid or has expired' });
         }
 
-  
+
         const newHash = await bcrypt.hash(new_password, 10);
 
 

@@ -498,63 +498,79 @@ export const allocateBed = async (req, res) => {
 };
 
 export const promoteWaitlistedApplication = async (req, res) => {
-    try {
-        const { id } = req.params;
+    const { id } = req.params;
+    const conn = await pool.getConnection();
 
-        const [applications] = await pool.query(
+    try {
+        await conn.beginTransaction();
+
+        const [applications] = await conn.query(
             `
-      SELECT id, status
-      FROM applications
-      WHERE id = ?
-      `,
+            SELECT id, status
+            FROM applications
+            WHERE id = ?
+            FOR UPDATE
+            `,
             [id]
         );
 
         if (applications.length === 0) {
+            await conn.rollback();
             return res.status(404).json({
                 message: 'Application not found'
             });
         }
 
-        const application = applications[0];
-
-        if (application.status !== 'waitlisted') {
+        if (applications[0].status !== 'waitlisted') {
+            await conn.rollback();
             return res.status(400).json({
-                message:
-                    'Only waitlisted applications can be promoted'
+                message: 'Only waitlisted applications can be promoted'
             });
         }
-       
-        const [availableBeds] = await pool.query(
-            `SELECT COUNT(*) AS count FROM beds WHERE status = 'available'`
+
+        // Locks an available bed row during this transaction,it checks that at least one bed is available
+        // but it does not reserve that bed.
+        const [availableBeds] = await conn.query(
+            `
+            SELECT id
+            FROM beds
+            WHERE status = 'available'
+            LIMIT 1
+            FOR UPDATE
+            `
         );
 
-        if (availableBeds[0].count === 0) {
+        if (availableBeds.length === 0) {
+            await conn.rollback();
             return res.status(409).json({
                 message: 'No beds available. Cannot promote waitlisted application at this time.'
             });
         }
 
-        await pool.query(
+        await conn.query(
             `
-      UPDATE applications
-      SET status = 'pending'
-      WHERE id = ?
-      `,
+            UPDATE applications
+            SET status = 'pending'
+            WHERE id = ?
+            `,
             [id]
         );
 
-        res.json({
-            message:
-                'Application promoted to pending successfully'
-        });
-        
-    } catch (error) {
-        console.error(error);
+        await conn.commit();
 
-        res.status(500).json({
-            message: 'Internal server error'
+        return res.json({
+            message: 'Application promoted to pending successfully'
         });
+
+    } catch (err) {
+        await conn.rollback();
+
+        return res.status(500).json({
+            message: 'Server error',
+            error: err.message
+        });
+    } finally {
+        conn.release();
     }
 };
 
