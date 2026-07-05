@@ -1,5 +1,5 @@
 import express from 'express';
-import { createStudent, getApplications, reviewApplication, deleteStudent, allocateBed, promoteWaitlistedApplication, getStudentDetails } from '../controllers/admin.controller.js';
+import { createStudent, getApplications, reviewApplication, deleteStudent, allocateBed, promoteWaitlistedApplication, getStudentDetails, searchStudents } from '../controllers/admin.controller.js';
 import { verifyToken, requireRole } from '../middleware/auth.js';
 import { createNotice, getNotices, updateNotice, deleteNotice } from '../controllers/notice.controller.js';
 import { createMealPlan, getMealPlans, updateMealPlan, deleteMealPlan } from '../controllers/meal.controller.js';
@@ -11,7 +11,15 @@ router.post(
     '/students', 
     verifyToken, 
     requireRole('admin'), 
-    createStudent);
+    createStudent
+);
+
+router.get(
+    '/students',
+    verifyToken,
+    requireRole('admin'),
+    searchStudents
+);
 
 router.get(
     '/students/:regNumber',
