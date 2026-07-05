@@ -75,13 +75,20 @@ export const createStudent = async (req, res) => {
 
 export const getApplications = async (req, res) => {
     try {
-        const { status } = req.query;
+        const { status, sort } = req.query;
 
-        if (status && !APPLICATION_STATUSES.includes(status)) {
+        const statusList = status ? status.split(',').map(s => s.trim()) : [];
+
+        const invalidStatus = statusList.find(s => !APPLICATION_STATUSES.includes(s));
+        
+        if (invalidStatus) {
             return res.status(400).json({
-                message: `Invalid status. Allowed values: ${APPLICATION_STATUSES.join(', ')}`
+                message: `Invalid status "${invalidStatus}". Allowed values: ${APPLICATION_STATUSES.join(', ')}`
             });
         }
+
+        const sortDirection = sort === 'asc' ? 'ASC' : 'DESC'; // whitelist, default DESC
+
 
         let query = `
             SELECT
@@ -104,12 +111,12 @@ export const getApplications = async (req, res) => {
 
         const params = [];
 
-        if (status) {
-            query += ` WHERE a.status = ?`;
-            params.push(status);
+        if (statusList.length > 0) {
+            query += ` WHERE a.status IN (?)`;
+            params.push(statusList);
         }
 
-        query += ` ORDER BY a.applied_at DESC`;
+        query += ` ORDER BY a.applied_at ${sortDirection}`;
 
         const [applications] = await pool.query(query, params);
 
@@ -517,6 +524,16 @@ export const promoteWaitlistedApplication = async (req, res) => {
                     'Only waitlisted applications can be promoted'
             });
         }
+       
+        const [availableBeds] = await pool.query(
+            `SELECT COUNT(*) AS count FROM beds WHERE status = 'available'`
+        );
+
+        if (availableBeds[0].count === 0) {
+            return res.status(409).json({
+                message: 'No beds available. Cannot promote waitlisted application at this time.'
+            });
+        }
 
         await pool.query(
             `
@@ -531,12 +548,58 @@ export const promoteWaitlistedApplication = async (req, res) => {
             message:
                 'Application promoted to pending successfully'
         });
+        
     } catch (error) {
         console.error(error);
 
         res.status(500).json({
             message: 'Internal server error'
         });
+    }
+};
+
+export const searchStudents = async (req, res) => {
+    try {
+        const { department, session, regNumber } = req.query;
+
+        let query = `
+            SELECT
+                s.id AS student_id,
+                s.reg_number,
+                s.department,
+                s.session,
+                s.phone,
+                u.name,
+                u.email,
+                u.is_active
+            FROM students s
+            JOIN users u ON s.user_id = u.id
+            WHERE 1=1
+        `;
+
+        const params = [];
+
+        if (department) {
+            query += ` AND s.department LIKE ?`;
+            params.push(`%${department}%`);
+        }
+
+        if (session) {
+            query += ` AND s.session = ?`;
+            params.push(session);
+        }
+
+        if (regNumber) {
+            query += ` AND s.reg_number = ?`;
+            params.push(regNumber);
+        }
+
+        const [students] = await pool.query(query, params);
+
+        res.status(200).json(students);
+
+    } catch (err) {
+        res.status(500).json({ message: 'Server error', error: err.message });
     }
 };
 
