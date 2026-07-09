@@ -67,8 +67,13 @@ export default function ChangePasswordPage() {
             })
 
             showSuccessToast('Default password changed successfully.')
-            updateUser({ ...user, is_default_password: false })
-            navigate('/')
+updateUser({ is_default_password: false })
+
+if (user.role === 'admin') {
+    navigate('/admin/dashboard')
+} else {
+    navigate('/student/dashboard')
+}
 
         } catch (err) {
             setError(err.response?.data?.message || 'Something went wrong. Please try again.')

@@ -63,10 +63,12 @@ export default function LoginModal({ onClose }) {
             onClose()
 
             if (user.is_default_password) {
-                navigate('/change-password')
-            } else {
-                navigate('/')
-            }
+    navigate('/change-password')
+} else if (user.role === 'admin') {
+    navigate('/admin/dashboard')
+} else {
+    navigate('/student/dashboard')
+}
 
         } catch (err) {
             console.log('LOGIN ERROR DEBUG:', err) // temporary
