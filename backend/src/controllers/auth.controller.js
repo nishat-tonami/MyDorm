@@ -84,6 +84,30 @@ export const refresh = async (req, res) => {
             return res.status(401).json({ error: 'Invalid refresh token' });
         }
 
+            `SELECT rt.*, u.is_active
+             FROM refresh_tokens rt
+             JOIN users u ON rt.user_id = u.id
+             WHERE rt.token_hash = ?`,
+             [tokenHash]
+        );
+
+        const tokenRow = rows[0];
+
+        if (!tokenRow) {
+            res.clearCookie('refreshToken');
+            return res.status(401).json({ error: 'Invalid refresh token' });
+        }
+
+        if (!tokenRow.is_active) {
+            await pool.query(
+                `UPDATE refresh_tokens SET status = 'revoked' WHERE family_id = ?`,
+                [tokenRow.family_id]
+            );
+
+            res.clearCookie('refreshToken');
+            return res.status(403).json({ error: 'Account has been deactivated' });
+        }
+
         if (new Date(tokenRow.expires_at) < new Date()) {
             res.clearCookie('refreshToken');
             return res.status(401).json({ error: 'Refresh token expired, please log in again' });
@@ -145,6 +169,23 @@ export const refresh = async (req, res) => {
                 role: userRows[0].role
             }
         });
+        const accessToken = jwt.sign(
+            {
+                userId: tokenRow.user_id,
+                role: tokenRow.role
+            },
+            process.env.JWT_SECRET,
+            { expiresIn: '15m' }
+        );
+
+        res.cookie('refreshToken', newRawToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'strict',
+            maxAge: 7 * 24 * 60 * 60 * 1000
+        });
+
+        res.json({ accessToken });
 
     } catch (err) {
 

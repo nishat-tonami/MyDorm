@@ -8,55 +8,46 @@ export const addBuilding = async (req, res) => {
       message: 'name, num_floors, rooms_per_block_per_floor and beds_per_room are required'
     });
 
-  if(num_floors < 1 || rooms_per_block_per_floor < 1 || beds_per_room < 1)
+  if (num_floors < 1 || rooms_per_block_per_floor < 1 || beds_per_room < 1)
     return res.status(400).json({
       message: 'num_floors, rooms_per_block_per_floor and beds_per_room must be at least 1'
     });
 
-  const [existing] = await pool.query('SELECT id FROM buildings WHERE name = ?',[name]);
-
-  if(existing.length > 0)
-  return res.status(409).json({ message: 'A building with this name already exists' });
-
-  const blockPrefixes = ['A','B','C','D'];
+  const blockPrefixes = ['A', 'B', 'C', 'D'];
   const conn = await pool.getConnection();
 
   try {
+    const [existing] = await conn.query('SELECT id FROM buildings WHERE name = ?', [name]);
+    if (existing.length > 0) {
+      return res.status(409).json({ message: 'A building with this name already exists' });
+    }
+
     await conn.beginTransaction();
 
-    // 1. Insert building
     const [buildingResult] = await conn.query(
       'INSERT INTO buildings (name, description) VALUES (?, ?)',
       [name, description || null]
     );
     const buildingId = buildingResult.insertId;
 
-    // 2. Loop through 4 blocks
-    for(const prefix of blockPrefixes) {
-
-      // Insert block
-      const [blockResult]=await conn.query(
-        'INSERT INTO blocks (building_id,name,block_prefix) VALUES (?, ?, ?)',
+    for (const prefix of blockPrefixes) {
+      const [blockResult] = await conn.query(
+        'INSERT INTO blocks (building_id, name, block_prefix) VALUES (?, ?, ?)',
         [buildingId, `Block ${prefix}`, prefix]
       );
-      const blockId=blockResult.insertId;
+      const blockId = blockResult.insertId;
 
-      // 3. Loop through floors
-      for(let floor=1;floor<=num_floors;floor++) {
-
-        // 4. Loop through rooms on this floor per block
-        for(let roomNum = 1; roomNum <= rooms_per_block_per_floor; roomNum++) {
-          // Format: 101A, 102A, 201A, 202A etc
+      for (let floor = 1; floor <= num_floors; floor++) {
+        for (let roomNum = 1; roomNum <= rooms_per_block_per_floor; roomNum++) {
           const roomNumber = `${floor}${String(roomNum).padStart(2, '0')}${prefix}`;
 
-          const [roomResult]=await conn.query(
+          const [roomResult] = await conn.query(
             'INSERT INTO rooms (block_id, room_number, floor, capacity) VALUES (?, ?, ?, ?)',
             [blockId, roomNumber, floor, beds_per_room]
           );
-          const roomId=roomResult.insertId;
+          const roomId = roomResult.insertId;
 
-          // 5. Insert beds for this room
-          for(let bedNum = 1; bedNum <= beds_per_room; bedNum++) {
+          for (let bedNum = 1; bedNum <= beds_per_room; bedNum++) {
             await conn.query(
               'INSERT INTO beds (room_id, bed_number, status) VALUES (?, ?, ?)',
               [roomId, String(bedNum), 'available']
@@ -69,8 +60,8 @@ export const addBuilding = async (req, res) => {
     await conn.commit();
 
     const totalRoomsPerBlock = num_floors * rooms_per_block_per_floor;
-    const totalRooms         = totalRoomsPerBlock * 4;
-    const totalBeds          = totalRooms * beds_per_room;
+    const totalRooms = totalRoomsPerBlock * 4;
+    const totalBeds = totalRooms * beds_per_room;
 
     res.status(201).json({
       message: 'Building created successfully',
@@ -107,12 +98,25 @@ export const getBuildings = async (req, res) => {
 export const deleteBuilding = async (req, res) => {
   const { id } = req.params;
   try {
-    const [result] = await pool.query(
-      'DELETE FROM buildings WHERE id = ?',
+    const [occupied] = await pool.query(
+      `SELECT COUNT(*) AS count
+       FROM beds b
+       JOIN rooms r  ON b.room_id = r.id
+       JOIN blocks bl ON r.block_id = bl.id
+       WHERE bl.building_id = ? AND b.status = 'occupied'`,
       [id]
     );
+
+    if (occupied[0].count > 0) {
+      return res.status(409).json({
+        message: `Cannot delete building: ${occupied[0].count} bed(s) are currently occupied. Reassign or vacate students first.`
+      });
+    }
+
+    const [result] = await pool.query('DELETE FROM buildings WHERE id = ?', [id]);
     if (result.affectedRows === 0)
       return res.status(404).json({ message: 'Building not found' });
+
     res.json({ message: 'Building and all its blocks, rooms and beds deleted' });
   } catch (err) {
     res.status(500).json({ message: 'Server error', error: err.message });

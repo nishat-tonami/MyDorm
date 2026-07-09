@@ -166,7 +166,8 @@ export const approveRoomChange = async (req, res) => {
        JOIN rooms ro     ON b.room_id      = ro.id
        JOIN blocks bl    ON ro.block_id    = bl.id
        JOIN buildings bu ON bl.building_id = bu.id
-       WHERE b.id = ? AND b.status = 'available'`,
+       WHERE b.id = ? AND b.status = 'available'
+       FOR UPDATE`,
       [new_bed_id]
     );
     if(bedRows.length === 0) {
