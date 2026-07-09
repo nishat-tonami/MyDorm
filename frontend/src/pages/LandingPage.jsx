@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { useUI } from '../context/UIContext.jsx'
 import Navbar from '../components/Navbar.jsx'
 import Feature from '../components/Feature.jsx'
 import Footer from '../components/Footer.jsx'
@@ -45,7 +45,7 @@ const darkBlobs = [
 ]
 
 export default function LandingPage() {
-  const navigate = useNavigate()
+  const { setShowLogin } = useUI()
 
   return (
     <div className="min-h-screen bg-white font-body">
@@ -76,7 +76,7 @@ export default function LandingPage() {
               </p>
 
               <button
-                onClick={() => navigate('/login')}
+                onClick={() => setShowLogin(true)}
                 className="inline-flex items-center gap-3 bg-[#1a1a1a] hover:bg-[#333] text-white rounded-full px-7 py-3.5 text-[15px] font-semibold transition-colors"
               >
                 Get started
@@ -200,7 +200,7 @@ export default function LandingPage() {
                 </p>
 
                 <button
-                  onClick={() => navigate('/login')}
+                  onClick={() => setShowLogin(true)}
                   className="inline-flex items-center gap-2 bg-white text-[#1a1a1a] rounded-full px-[18px] py-2.5 text-sm font-semibold w-fit hover:bg-[#f0f0f0] transition-colors"
                 >
                   Sign in →
