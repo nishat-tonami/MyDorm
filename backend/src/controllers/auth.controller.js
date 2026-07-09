@@ -196,23 +196,6 @@ export const refresh = async (req, res) => {
                 role: userRows[0].role
             }
         });
-        const accessToken = jwt.sign(
-            {
-                userId: tokenRow.user_id,
-                role: tokenRow.role
-            },
-            process.env.JWT_SECRET,
-            { expiresIn: '15m' }
-        );
-
-        res.cookie('refreshToken', newRawToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict',
-            maxAge: 7 * 24 * 60 * 60 * 1000
-        });
-
-        res.json({ accessToken });
 
     } catch (err) {
         return res.status(500).json({
