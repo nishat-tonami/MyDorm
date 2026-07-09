@@ -57,7 +57,7 @@ export const login = async (req, res) => {
             maxAge: 7 * 24 * 60 * 60 * 1000
         });
 
-        res.json({ accessToken, user: { id: user.id, name: user.name, role: user.role } });
+        res.json({ accessToken, user: { id: user.id, name: user.name, role: user.role, email: user.email, is_default_password: user.is_default_password } });
 
 
     } catch (err) {
@@ -74,6 +74,16 @@ export const refresh = async (req, res) => {
         const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
 
         const [rows] = await pool.query(
+            `SELECT * FROM refresh_tokens WHERE token_hash = ?`,
+            [tokenHash]
+        );
+        const tokenRow = rows[0];
+
+        if (!tokenRow) {
+            res.clearCookie('refreshToken');
+            return res.status(401).json({ error: 'Invalid refresh token' });
+        }
+
             `SELECT rt.*, u.is_active
              FROM refresh_tokens rt
              JOIN users u ON rt.user_id = u.id
@@ -123,6 +133,42 @@ export const refresh = async (req, res) => {
             [tokenRow.user_id, tokenRow.role, newTokenHash, tokenRow.family_id, tokenRow.expires_at, req.headers['user-agent']]
         );
 
+        const [userRows] = await pool.query(
+            `SELECT id, name, role, is_active FROM users WHERE id = ?`,
+            [tokenRow.user_id]
+        );
+
+        if (userRows.length === 0 || !userRows[0].is_active) {
+            // edge case: user was deleted or deactivated after the refresh token was issued
+            res.clearCookie('refreshToken');
+            return res.status(401).json({ error: 'Account no longer active' });
+        }
+
+
+        const accessToken = jwt.sign(
+            {
+                userId: tokenRow.user_id,
+                role: tokenRow.role
+            },
+            process.env.JWT_SECRET,
+            { expiresIn: '15m' }
+        );
+
+        res.cookie('refreshToken', newRawToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'strict',
+            maxAge: 7 * 24 * 60 * 60 * 1000
+        });
+
+        res.json({
+            accessToken,
+            user: {
+                id: userRows[0].id,
+                name: userRows[0].name,
+                role: userRows[0].role
+            }
+        });
         const accessToken = jwt.sign(
             {
                 userId: tokenRow.user_id,
