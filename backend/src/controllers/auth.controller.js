@@ -66,29 +66,23 @@ export const login = async (req, res) => {
 };
 
 export const refresh = async (req, res) => {
-
     const rawToken = req.cookies.refreshToken;
-    if (!rawToken) return res.status(401).json({ error: 'No refresh token' });
+
+    if (!rawToken)
+        return res.status(401).json({ error: 'No refresh token' });
 
     try {
-        const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+        const tokenHash = crypto
+            .createHash('sha256')
+            .update(rawToken)
+            .digest('hex');
 
         const [rows] = await pool.query(
-            `SELECT * FROM refresh_tokens WHERE token_hash = ?`,
-            [tokenHash]
-        );
-        const tokenRow = rows[0];
-
-        if (!tokenRow) {
-            res.clearCookie('refreshToken');
-            return res.status(401).json({ error: 'Invalid refresh token' });
-        }
-
             `SELECT rt.*, u.is_active
              FROM refresh_tokens rt
              JOIN users u ON rt.user_id = u.id
              WHERE rt.token_hash = ?`,
-             [tokenHash]
+            [tokenHash]
         );
 
         const tokenRow = rows[0];
@@ -100,50 +94,83 @@ export const refresh = async (req, res) => {
 
         if (!tokenRow.is_active) {
             await pool.query(
-                `UPDATE refresh_tokens SET status = 'revoked' WHERE family_id = ?`,
+                `UPDATE refresh_tokens
+                 SET status = 'revoked'
+                 WHERE family_id = ?`,
                 [tokenRow.family_id]
             );
 
             res.clearCookie('refreshToken');
-            return res.status(403).json({ error: 'Account has been deactivated' });
+            return res.status(403).json({
+                error: 'Account has been deactivated'
+            });
         }
 
         if (new Date(tokenRow.expires_at) < new Date()) {
             res.clearCookie('refreshToken');
-            return res.status(401).json({ error: 'Refresh token expired, please log in again' });
+            return res.status(401).json({
+                error: 'Refresh token expired, please log in again'
+            });
         }
 
-        if (tokenRow.status === 'rotated' || tokenRow.status === 'revoked') {
+        if (
+            tokenRow.status === 'rotated' ||
+            tokenRow.status === 'revoked'
+        ) {
             await pool.query(
-                `UPDATE refresh_tokens SET status = 'revoked' WHERE family_id = ?`,
+                `UPDATE refresh_tokens
+                 SET status = 'revoked'
+                 WHERE family_id = ?`,
                 [tokenRow.family_id]
             );
+
             res.clearCookie('refreshToken');
-            return res.status(401).json({ error: 'Session compromised, please log in again' });
+
+            return res.status(401).json({
+                error: 'Session compromised, please log in again'
+            });
         }
 
         const newRawToken = crypto.randomBytes(40).toString('hex');
-        const newTokenHash = crypto.createHash('sha256').update(newRawToken).digest('hex');
-
-        await pool.query(`UPDATE refresh_tokens SET status = 'rotated' WHERE id = ?`, [tokenRow.id]);
+        const newTokenHash = crypto
+            .createHash('sha256')
+            .update(newRawToken)
+            .digest('hex');
 
         await pool.query(
-            `INSERT INTO refresh_tokens (user_id, role, token_hash, family_id, status, expires_at, user_agent)
-     VALUES (?, ?, ?, ?, 'active', ?, ?)`,
-            [tokenRow.user_id, tokenRow.role, newTokenHash, tokenRow.family_id, tokenRow.expires_at, req.headers['user-agent']]
+            `UPDATE refresh_tokens
+             SET status = 'rotated'
+             WHERE id = ?`,
+            [tokenRow.id]
+        );
+
+        await pool.query(
+            `INSERT INTO refresh_tokens
+             (user_id, role, token_hash, family_id, status, expires_at, user_agent)
+             VALUES (?, ?, ?, ?, 'active', ?, ?)`,
+            [
+                tokenRow.user_id,
+                tokenRow.role,
+                newTokenHash,
+                tokenRow.family_id,
+                tokenRow.expires_at,
+                req.headers['user-agent']
+            ]
         );
 
         const [userRows] = await pool.query(
-            `SELECT id, name, role, is_active FROM users WHERE id = ?`,
+            `SELECT id, name, role, is_active
+             FROM users
+             WHERE id = ?`,
             [tokenRow.user_id]
         );
 
         if (userRows.length === 0 || !userRows[0].is_active) {
-            // edge case: user was deleted or deactivated after the refresh token was issued
             res.clearCookie('refreshToken');
-            return res.status(401).json({ error: 'Account no longer active' });
+            return res.status(401).json({
+                error: 'Account no longer active'
+            });
         }
-
 
         const accessToken = jwt.sign(
             {
@@ -161,7 +188,7 @@ export const refresh = async (req, res) => {
             maxAge: 7 * 24 * 60 * 60 * 1000
         });
 
-        res.json({
+        return res.json({
             accessToken,
             user: {
                 id: userRows[0].id,
@@ -188,8 +215,10 @@ export const refresh = async (req, res) => {
         res.json({ accessToken });
 
     } catch (err) {
-
-        res.status(500).json({ message: 'Server error', error: err.message });
+        return res.status(500).json({
+            message: 'Server error',
+            error: err.message
+        });
     }
 };
 
