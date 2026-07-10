@@ -1,6 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, Loader2, KeyRound, IdCard } from 'lucide-react'
+import {
+    Eye,
+    EyeOff,
+    Loader2,
+    KeyRound,
+    IdCard,
+} from 'lucide-react'
+
 import { showSuccessToast } from '../utils/toast'
 import axiosInstance from '../api/axiosInstance'
 import { useUI } from '../context/UIContext'
@@ -10,9 +17,13 @@ export default function ForgotPasswordPage() {
     const [loginId, setLoginId] = useState('')
     const [otpSent, setOtpSent] = useState(false)
     const [otp, setOtp] = useState('')
+
     const [newPassword, setNewPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
-    const [showPassword, setShowPassword] = useState(false)
+
+    const [showNewPassword, setShowNewPassword] = useState(false)
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+
     const [error, setError] = useState('')
     const [sendingOtp, setSendingOtp] = useState(false)
     const [submitting, setSubmitting] = useState(false)
@@ -21,7 +32,10 @@ export default function ForgotPasswordPage() {
     const { setShowLogin } = useUI()
 
     const handleSendOtp = async (e) => {
-        if (e) e.preventDefault()
+        if (e) {
+            e.preventDefault()
+        }
+
         setError('')
 
         if (!loginId.trim()) {
@@ -30,14 +44,22 @@ export default function ForgotPasswordPage() {
         }
 
         setSendingOtp(true)
+
         try {
-            await axiosInstance.post('/auth/forgot-password', { login_id: loginId.trim() })
+            await axiosInstance.post('/auth/forgot-password', {
+                login_id: loginId.trim(),
+            })
+
             setOtpSent(true)
+
             showSuccessToast(
-                `If an account exists, a code has been sent to the registered email. Please check your inbox and spam folder.`
+                'If an account exists, a code has been sent to the registered email. Please check your inbox and spam folder.'
             )
         } catch (err) {
-            setError(err.response?.data?.message || 'Failed to send code. Please try again.')
+            setError(
+                err.response?.data?.message ||
+                    'Failed to send code. Please try again.'
+            )
         } finally {
             setSendingOtp(false)
         }
@@ -47,30 +69,41 @@ export default function ForgotPasswordPage() {
         e.preventDefault()
         setError('')
 
-        if (newPassword !== confirmPassword) {
-            setError('Passwords do not match')
+        if (!otp.trim()) {
+            setError('Verification code is required')
             return
         }
+
         if (newPassword.length < 6) {
             setError('Password must be at least 6 characters')
             return
         }
 
+        if (newPassword !== confirmPassword) {
+            setError('Passwords do not match')
+            return
+        }
+
         setSubmitting(true)
+
         try {
             await axiosInstance.post('/auth/reset-password', {
                 login_id: loginId.trim(),
-                otp,
+                otp: otp.trim(),
                 new_password: newPassword,
             })
 
-            showSuccessToast('Password reset successful! You can now log in with your new password.')
+            showSuccessToast(
+                'Password reset successful! You can now log in with your new password.'
+            )
 
             navigate('/')
             setShowLogin(true)
-
         } catch (err) {
-            setError(err.response?.data?.message || 'Something went wrong. Please try again.')
+            setError(
+                err.response?.data?.message ||
+                    'Something went wrong. Please try again.'
+            )
         } finally {
             setSubmitting(false)
         }
@@ -78,10 +111,11 @@ export default function ForgotPasswordPage() {
 
     return (
         <div className="relative min-h-screen bg-[#f5f0f0] flex flex-col items-center justify-center font-body px-6 overflow-hidden">
-
             {/* Background blobs */}
             <div className="absolute w-[280px] h-[280px] rounded-full bg-primary opacity-[0.07] -top-20 -left-16 pointer-events-none" />
+
             <div className="absolute w-[220px] h-[220px] rounded-full bg-primary opacity-[0.06] -bottom-16 -right-10 pointer-events-none" />
+
             <div className="absolute w-[140px] h-[140px] rounded-full bg-primary opacity-[0.06] top-1/3 right-[8%] pointer-events-none" />
 
             <div className="mb-6 scale-[1.12] relative z-10">
@@ -89,45 +123,61 @@ export default function ForgotPasswordPage() {
             </div>
 
             <div className="bg-white rounded-2xl shadow-[0_10px_25px_-5px_rgba(0,0,0,0.05),0_8px_10px_-6px_rgba(0,0,0,0.05)] w-full max-w-[440px] px-10 pt-10 pb-8 relative z-10">
-
-                {/* Step indicator + progress bar */}
+                {/* Step indicator */}
                 <div className="mb-4">
                     <p className="text-[11px] font-semibold tracking-[1px] uppercase text-primary/70 mb-2">
                         Step {otpSent ? '2' : '1'} of 2
                     </p>
+
                     <div className="w-full h-[4px] bg-[#f0e5e6] rounded-full overflow-hidden">
                         <div
                             className="h-full bg-primary rounded-full transition-all duration-500"
-                            style={{ width: otpSent ? '100%' : '50%' }}
+                            style={{
+                                width: otpSent ? '100%' : '50%',
+                            }}
                         />
                     </div>
                 </div>
 
                 <div className="w-12 h-12 rounded-full bg-[#fdf0f1] flex items-center justify-center mb-6">
-                    <KeyRound size={22} className="text-primary" />
+                    <KeyRound
+                        size={22}
+                        className="text-primary"
+                    />
                 </div>
 
                 <h1 className="font-heading text-[26px] font-bold text-[#1a1a1a] mb-3">
                     Forgot password
                 </h1>
+
                 <p className="text-[14px] text-[#888] leading-relaxed mb-8">
                     {!otpSent
-                        ? 'Enter your login ID and we\u2019ll send a verification code to your registered email.'
+                        ? 'Enter your login ID and we’ll send a verification code to your registered email.'
                         : 'Enter the code sent to your registered email, along with your new password.'}
                 </p>
 
                 {!otpSent ? (
-                    <form onSubmit={handleSendOtp} className="flex flex-col gap-4">
+                    <form
+                        onSubmit={handleSendOtp}
+                        className="flex flex-col gap-4"
+                    >
                         <div>
                             <label className="text-[13px] font-semibold text-[#333] mb-1.5 block">
                                 Login ID
                             </label>
+
                             <div className="relative">
-                                <IdCard size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#999]" />
+                                <IdCard
+                                    size={16}
+                                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#999]"
+                                />
+
                                 <input
                                     type="text"
                                     value={loginId}
-                                    onChange={(e) => setLoginId(e.target.value)}
+                                    onChange={(e) =>
+                                        setLoginId(e.target.value)
+                                    }
                                     placeholder="Registration number or email"
                                     required
                                     className="w-full border border-primary/30 rounded-xl pl-11 pr-4 py-3 text-[14px] outline-none focus:border-primary transition-colors"
@@ -148,7 +198,10 @@ export default function ForgotPasswordPage() {
                         >
                             {sendingOtp ? (
                                 <>
-                                    <Loader2 size={16} className="animate-spin" />
+                                    <Loader2
+                                        size={16}
+                                        className="animate-spin"
+                                    />
                                     Sending code...
                                 </>
                             ) : (
@@ -157,15 +210,21 @@ export default function ForgotPasswordPage() {
                         </button>
                     </form>
                 ) : (
-                    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                    <form
+                        onSubmit={handleSubmit}
+                        className="flex flex-col gap-4"
+                    >
                         <div>
                             <label className="text-[13px] font-semibold text-[#333] mb-1.5 block">
                                 Verification Code
                             </label>
+
                             <input
                                 type="text"
                                 value={otp}
-                                onChange={(e) => setOtp(e.target.value)}
+                                onChange={(e) =>
+                                    setOtp(e.target.value)
+                                }
                                 placeholder="6-digit code"
                                 required
                                 maxLength={6}
@@ -177,20 +236,41 @@ export default function ForgotPasswordPage() {
                             <label className="text-[13px] font-semibold text-[#333] mb-1.5 block">
                                 New Password
                             </label>
+
                             <div className="relative">
                                 <input
-                                    type={showPassword ? 'text' : 'password'}
+                                    type={
+                                        showNewPassword
+                                            ? 'text'
+                                            : 'password'
+                                    }
                                     value={newPassword}
-                                    onChange={(e) => setNewPassword(e.target.value)}
+                                    onChange={(e) =>
+                                        setNewPassword(e.target.value)
+                                    }
                                     required
                                     className="w-full border border-primary/30 rounded-xl px-4 py-3 pr-11 text-[14px] outline-none focus:border-primary transition-colors"
                                 />
+
                                 <button
                                     type="button"
-                                    onClick={() => setShowPassword((prev) => !prev)}
+                                    onClick={() =>
+                                        setShowNewPassword(
+                                            (previous) => !previous
+                                        )
+                                    }
+                                    aria-label={
+                                        showNewPassword
+                                            ? 'Hide new password'
+                                            : 'Show new password'
+                                    }
                                     className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#999] hover:text-[#1a1a1a] transition-colors"
                                 >
-                                    {showPassword ? <Eye size={17} /> : <EyeOff size={17} />}
+                                    {showNewPassword ? (
+                                        <EyeOff size={17} />
+                                    ) : (
+                                        <Eye size={17} />
+                                    )}
                                 </button>
                             </div>
                         </div>
@@ -199,13 +279,45 @@ export default function ForgotPasswordPage() {
                             <label className="text-[13px] font-semibold text-[#333] mb-1.5 block">
                                 Confirm Password
                             </label>
-                            <input
-                                type={showPassword ? 'text' : 'password'}
-                                value={confirmPassword}
-                                onChange={(e) => setConfirmPassword(e.target.value)}
-                                required
-                                className="w-full border border-primary/30 rounded-xl px-4 py-3 text-[14px] outline-none focus:border-primary transition-colors"
-                            />
+
+                            <div className="relative">
+                                <input
+                                    type={
+                                        showConfirmPassword
+                                            ? 'text'
+                                            : 'password'
+                                    }
+                                    value={confirmPassword}
+                                    onChange={(e) =>
+                                        setConfirmPassword(
+                                            e.target.value
+                                        )
+                                    }
+                                    required
+                                    className="w-full border border-primary/30 rounded-xl px-4 py-3 pr-11 text-[14px] outline-none focus:border-primary transition-colors"
+                                />
+
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setShowConfirmPassword(
+                                            (previous) => !previous
+                                        )
+                                    }
+                                    aria-label={
+                                        showConfirmPassword
+                                            ? 'Hide confirm password'
+                                            : 'Show confirm password'
+                                    }
+                                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#999] hover:text-[#1a1a1a] transition-colors"
+                                >
+                                    {showConfirmPassword ? (
+                                        <EyeOff size={17} />
+                                    ) : (
+                                        <Eye size={17} />
+                                    )}
+                                </button>
+                            </div>
                         </div>
 
                         {error && (
@@ -221,7 +333,10 @@ export default function ForgotPasswordPage() {
                         >
                             {submitting ? (
                                 <>
-                                    <Loader2 size={16} className="animate-spin" />
+                                    <Loader2
+                                        size={16}
+                                        className="animate-spin"
+                                    />
                                     Updating...
                                 </>
                             ) : (
@@ -235,13 +350,16 @@ export default function ForgotPasswordPage() {
                             disabled={sendingOtp}
                             className="text-[13px] text-primary hover:underline text-center"
                         >
-                            {sendingOtp ? 'Resending...' : 'Resend code'}
+                            {sendingOtp
+                                ? 'Resending...'
+                                : 'Resend code'}
                         </button>
                     </form>
                 )}
 
                 <div className="text-center mt-6 pt-6 border-t border-[#f0eaea]">
                     <button
+                        type="button"
                         onClick={() => navigate('/')}
                         className="text-[13px] font-medium text-primary hover:underline"
                     >
