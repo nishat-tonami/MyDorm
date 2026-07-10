@@ -17,9 +17,9 @@ CREATE TABLE IF NOT EXISTS students (
   id         INT AUTO_INCREMENT PRIMARY KEY,
   user_id    INT         NOT NULL UNIQUE,
   reg_number VARCHAR(20) NOT NULL UNIQUE,
-  department VARCHAR(100),
-  session    VARCHAR(20),
-  phone      VARCHAR(20),
+  department VARCHAR(100) NOT NULL,
+  session    VARCHAR(20) NOT NULL,
+  phone      VARCHAR(20) NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
