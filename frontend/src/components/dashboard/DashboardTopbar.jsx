@@ -1,5 +1,6 @@
 import { RefreshCcw } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
+
 import { useAuth } from '../../context/AuthContext.jsx'
 import Breadcrumb from './Breadcrumb.jsx'
 
@@ -34,7 +35,7 @@ const pageTitles = {
   },
   '/student/profile': {
     label: 'Student Profile',
-    subtitle: 'View your student account and academic information.',
+    subtitle: 'View your account and academic information.',
   },
 }
 
@@ -42,38 +43,46 @@ export default function DashboardTopbar() {
   const { user } = useAuth()
   const location = useLocation()
 
-  const page = pageTitles[location.pathname] || pageTitles['/student/dashboard']
+  const page =
+    pageTitles[location.pathname] ||
+    pageTitles['/student/dashboard']
+
+  const isDashboard =
+    location.pathname === '/student/dashboard'
 
   const handleRefresh = () => {
-    window.dispatchEvent(new Event('student-dashboard-refresh'))
+    window.dispatchEvent(
+      new Event('student-dashboard-refresh')
+    )
   }
 
   return (
-    <div className="mb-7 flex items-start justify-between gap-5">
-      <div>
+    <div className="mb-6 sm:mb-7 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-5">
+      <div className="min-w-0 flex-1">
         <Breadcrumb />
 
-        <h1 className="font-heading text-[34px] font-black text-[#1a1a1a] leading-tight">
-          {location.pathname === '/student/dashboard'
-            ? `Welcome back, ${user?.name}`
+        <h1 className="font-heading text-[31px] sm:text-[36px] lg:text-[40px] font-black text-[#1a1a1a] leading-[1.12] break-words">
+          {isDashboard
+            ? `Welcome back, ${user?.name || 'Student'}`
             : page.label}
         </h1>
 
-        <p className="text-sm text-[#777] mt-2">
+        <p className="text-sm text-[#777] mt-2 leading-relaxed max-w-[680px]">
           {page.subtitle}
         </p>
       </div>
 
-      <div className="text-right">
+      <div className="flex sm:block items-center justify-between gap-4 shrink-0 sm:text-right">
         <button
+          type="button"
           onClick={handleRefresh}
-          className="inline-flex items-center gap-2 bg-white border border-[#eadada] hover:border-primary text-[#333] rounded-lg px-4 py-2 text-sm font-semibold transition-colors"
+          className="inline-flex items-center justify-center gap-2 bg-white border border-[#eadada] hover:border-primary text-[#333] rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors"
         >
           <RefreshCcw size={15} />
           Refresh
         </button>
 
-        <p className="text-xs text-[#999] mt-2">
+        <p className="text-xs text-[#999] sm:mt-2">
           Last updated: just now
         </p>
       </div>

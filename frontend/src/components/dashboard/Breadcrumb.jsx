@@ -8,20 +8,27 @@ const titles = {
   '/student/meal-plan': 'Meal Plan',
   '/student/complaints': 'Complaints',
   '/student/room-change': 'Room Change',
-  '/student/profile': 'Profile',
+  '/student/profile': 'Student Profile',
 }
 
 export default function Breadcrumb() {
   const location = useLocation()
-  const currentTitle = titles[location.pathname] || 'Dashboard'
+
+  const currentTitle =
+    titles[location.pathname] || 'Dashboard'
 
   return (
-    <div className="flex items-center gap-2 text-sm mb-2">
-      <Link to="/student/dashboard" className="text-primary font-bold">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm mb-3">
+      <Link
+        to="/student/dashboard"
+        className="text-primary font-bold whitespace-nowrap hover:underline"
+      >
         Student Dashboard
       </Link>
 
-      <span className="text-[#aaa]">/</span>
+      <span className="text-[#aaa]">
+        /
+      </span>
 
       <span className="text-[#777] font-semibold">
         {currentTitle}
