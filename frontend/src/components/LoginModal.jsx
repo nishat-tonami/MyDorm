@@ -122,7 +122,7 @@ export default function LoginModal({ onClose }) {
                                 setLoginId(e.target.value)
                                 sessionStorage.setItem('mydorm_login_id', e.target.value)
                             }}
-                            placeholder="Registration No. or Admin ID"
+                            placeholder="Registration No."
                             required
                             className="w-full border border-primary/30 rounded-xl px-4 py-3 text-[14px] outline-none focus:border-primary transition-colors"
                         />
