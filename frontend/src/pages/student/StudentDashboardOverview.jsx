@@ -7,14 +7,13 @@ import {
   MessageSquare,
   Repeat2,
   ArrowRight,
-  Loader2,
+  Building2,
+  Layers3,
   CalendarDays,
   Clock3,
 } from 'lucide-react'
 
 import useStudentDashboardData from '../../hooks/useStudentDashboardData'
-import { studentApi } from '../../services/studentApi'
-import { showSuccessToast, showErrorToast } from '../../utils/toast'
 
 import LoadingState from '../../components/dashboard/LoadingState.jsx'
 import DashboardCard from '../../components/dashboard/DashboardCard.jsx'
@@ -25,11 +24,134 @@ function formatDate(value) {
   return new Date(value).toLocaleString()
 }
 
-function HeroInfoBox({ label, value }) {
+function formatShortDate(value) {
+  if (!value) return 'N/A'
+
+  return new Date(value).toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
+function formatUpdatedTime(value) {
+  if (!value) return 'N/A'
+
+  const date = new Date(value)
+  const now = new Date()
+
+  const isToday =
+    date.getDate() === now.getDate() &&
+    date.getMonth() === now.getMonth() &&
+    date.getFullYear() === now.getFullYear()
+
+  const time = date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+
+  if (isToday) {
+    return `Today, ${time}`
+  }
+
+  const day = date.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  })
+
+  return `${day}, ${time}`
+}
+
+function truncateText(text, maxLength = 95) {
+  if (!text) return 'No details available.'
+  if (text.length <= maxLength) return text
+  return `${text.slice(0, maxLength)}...`
+}
+
+function HeroInfoBox({ icon, label, value }) {
   return (
-    <div className="bg-white/95 border border-white/50 rounded-xl p-4">
-      <p className="text-xs text-[#999] mb-1">{label}</p>
-      <p className="text-sm font-black text-[#1a1a1a]">{value}</p>
+    <div className="bg-[#fdfafa] border border-[#f0eaea] rounded-xl p-4">
+      <div className="flex items-center gap-2 mb-1">
+        {icon && (
+          <span className="text-primary">
+            {icon}
+          </span>
+        )}
+
+        <p className="text-xs text-[#888]">
+          {label}
+        </p>
+      </div>
+
+      <p className="text-sm font-black text-[#1a1a1a] break-words">
+        {value || 'N/A'}
+      </p>
+    </div>
+  )
+}
+
+function UpdatePreviewCard({
+  icon,
+  title,
+  actionText,
+  onAction,
+  itemTitle,
+  itemDescription,
+  dateLabel,
+  status,
+  emptyText,
+}) {
+  const hasItem = Boolean(itemTitle)
+
+  return (
+    <div className="bg-white rounded-2xl border border-[#f0eaea] p-6 shadow-[0_10px_28px_rgba(0,0,0,0.05)] min-h-[190px]">
+      <div className="flex items-center justify-between gap-4 mb-5">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-[#fdf0f1] text-primary flex items-center justify-center">
+            {icon}
+          </div>
+
+          <h3 className="text-[17px] font-black text-[#161616]">
+            {title}
+          </h3>
+        </div>
+
+        <button
+          onClick={onAction}
+          className="inline-flex items-center gap-2 text-primary text-xs font-black hover:gap-3 transition-all"
+        >
+          {actionText}
+          <ArrowRight size={14} />
+        </button>
+      </div>
+
+      {hasItem ? (
+        <div>
+          <div className="flex items-start justify-between gap-3 mb-2">
+            <h4 className="text-[15px] font-black text-[#1a1a1a] leading-snug">
+              {itemTitle}
+            </h4>
+
+            {status && <StatusBadge status={status} />}
+          </div>
+
+          <p className="text-sm text-[#666] leading-relaxed min-h-[42px]">
+            {truncateText(itemDescription)}
+          </p>
+
+          <div className="flex items-center gap-2 text-xs text-[#888] mt-5">
+            {status ? <Clock3 size={14} /> : <CalendarDays size={14} />}
+            <span>{dateLabel}</span>
+          </div>
+        </div>
+      ) : (
+        <div className="bg-[#fdfafa] border border-dashed border-[#eadada] rounded-xl p-6 text-center">
+          <p className="text-sm text-[#777]">
+            {emptyText}
+          </p>
+        </div>
+      )}
     </div>
   )
 }
@@ -44,21 +166,10 @@ export default function StudentDashboardOverview() {
     notices,
     mealPlans,
     complaints,
-    roomChanges,
-    refresh,
   } = useStudentDashboardData()
 
-  const handleApplyForSeat = async () => {
-    try {
-      const res = await studentApi.applyForSeat()
-      showSuccessToast(res.data.message || 'Application submitted successfully.')
-      await refresh()
-      navigate('/student/application')
-    } catch (err) {
-      showErrorToast(
-        err.response?.data?.message || 'Failed to submit application.'
-      )
-    }
+  const handleApplyForSeat = () => {
+    navigate('/student/application')
   }
 
   if (loading) return <LoadingState />
@@ -66,6 +177,9 @@ export default function StudentDashboardOverview() {
   const activeComplaints = complaints.filter(
     (item) => item.status !== 'resolved'
   ).length
+
+  const latestNotice = notices[0]
+  const latestComplaint = complaints[0]
 
   const isAllocated = Boolean(allocation)
 
@@ -131,88 +245,133 @@ export default function StudentDashboardOverview() {
             )}
           </div>
 
-          <div className="bg-white rounded-3xl p-6 shadow-[0_20px_50px_rgba(0,0,0,0.12)]">
-            <p className="text-sm text-[#888] mb-2">
-              {isAllocated ? 'Current room' : 'Current status'}
-            </p>
+          <div className="bg-white rounded-3xl p-6 shadow-[0_20px_50px_rgba(0,0,0,0.12)] border border-white/70 relative overflow-hidden">
+            <div className="absolute top-[-65px] right-[-65px] w-[160px] h-[160px] rounded-full bg-primary/7" />
+            <div className="absolute bottom-[-80px] left-[-70px] w-[190px] h-[190px] rounded-full bg-primary/5" />
 
-            <div className="flex items-center justify-between gap-3 mb-5">
-              <h3 className="text-[32px] font-black text-[#1a1a1a] capitalize">
-                {isAllocated
-                  ? `Room ${allocation.room_number}`
-                  : application?.status || 'Not applied'}
-              </h3>
+            <div className="relative z-10">
+              <div className="flex items-start justify-between gap-3 mb-5">
+                <div>
+                  <p className="text-sm text-[#888] mb-2">
+                    {isAllocated ? 'Current room' : 'Current status'}
+                  </p>
 
-              {!isAllocated && application && (
-                <StatusBadge status={application.status} />
-              )}
-            </div>
+                  <h3 className="text-[32px] font-black text-[#1a1a1a] capitalize leading-tight">
+                    {isAllocated
+                      ? `Room ${allocation.room_number}`
+                      : application?.status || 'Not applied'}
+                  </h3>
+                </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              {isAllocated ? (
-                <>
-                  <HeroInfoBox label="Building" value={allocation.building_name || 'N/A'} />
-                  <HeroInfoBox label="Block" value={allocation.block_prefix || 'N/A'} />
-                  <HeroInfoBox label="Bed" value={allocation.bed_number || 'N/A'} />
-                  <HeroInfoBox
-                    label="Start date"
-                    value={
-                      allocation.start_date
-                        ? new Date(allocation.start_date).toLocaleDateString()
-                        : 'N/A'
-                    }
-                  />
-                </>
-              ) : (
-                <>
-                  <HeroInfoBox
-                    label="Application ID"
-                    value={application?.applicationId || application?.id || 'N/A'}
-                  />
-                  <HeroInfoBox
-                    label="Applied at"
-                    value={application ? formatDate(application.appliedAt || application.applied_at) : 'N/A'}
-                  />
-                </>
-              )}
+                {isAllocated ? (
+                  <span className="inline-flex items-center gap-1.5 bg-green-50 text-green-700 border border-green-100 rounded-full px-3 py-1 text-xs font-black">
+                    <span className="w-2 h-2 rounded-full bg-green-500" />
+                    Allocated
+                  </span>
+                ) : (
+                  application && <StatusBadge status={application.status} />
+                )}
+              </div>
+
+              <div className="h-px bg-[#f0eaea] mb-5" />
+
+              <div className="grid grid-cols-2 gap-3">
+                {isAllocated ? (
+                  <>
+                    <HeroInfoBox
+                      icon={<Building2 size={15} />}
+                      label="Building"
+                      value={allocation.building_name || 'N/A'}
+                    />
+
+                    <HeroInfoBox
+                      icon={<Layers3 size={15} />}
+                      label="Block"
+                      value={allocation.block_prefix || 'N/A'}
+                    />
+
+                    <HeroInfoBox
+                      icon={<BedDouble size={15} />}
+                      label="Bed"
+                      value={allocation.bed_number || 'N/A'}
+                    />
+
+                    <HeroInfoBox
+                      icon={<CalendarDays size={15} />}
+                      label="Start date"
+                      value={
+                        allocation.start_date
+                          ? new Date(allocation.start_date).toLocaleDateString()
+                          : 'N/A'
+                      }
+                    />
+                  </>
+                ) : (
+                  <>
+                    <HeroInfoBox
+                      icon={<ClipboardList size={15} />}
+                      label="Application ID"
+                      value={application?.applicationId || application?.id || 'N/A'}
+                    />
+
+                    <HeroInfoBox
+                      icon={<CalendarDays size={15} />}
+                      label="Applied at"
+                      value={
+                        application
+                          ? formatDate(application.appliedAt || application.applied_at)
+                          : 'N/A'
+                      }
+                    />
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </div>
       </section>
 
       <section className="grid grid-cols-2 gap-6 mb-8">
-        <DashboardCard
-          icon={<Bell size={24} />}
-          title="Latest Notices"
-          actionText="View Notices"
+        <UpdatePreviewCard
+          icon={<Bell size={22} />}
+          title="Latest Notice"
+          actionText="View all"
           onAction={() => navigate('/student/notices')}
-        >
-          <p className="text-sm text-[#6d747c] leading-relaxed">
-            {notices.length > 0
-              ? `${notices[0].title}: ${notices[0].content}`
-              : 'No notices available yet.'}
-          </p>
-        </DashboardCard>
-
-        <DashboardCard
-          icon={<MessageSquare size={24} />}
-          title="Complaints"
-          badge={
-            activeComplaints > 0 && (
-              <span className="bg-orange-50 text-orange-700 px-3 py-1 rounded-full text-xs font-bold">
-                {activeComplaints} Active
-              </span>
-            )
+          itemTitle={latestNotice?.title}
+          itemDescription={latestNotice?.content}
+          dateLabel={
+            latestNotice?.created_at
+              ? formatShortDate(latestNotice.created_at)
+              : ''
           }
-          actionText="View Complaints"
+          emptyText="No notices available yet."
+        />
+
+        <UpdatePreviewCard
+          icon={<MessageSquare size={22} />}
+          title="Complaint Update"
+          actionText="View all"
           onAction={() => navigate('/student/complaints')}
-        >
-          <p className="text-sm text-[#6d747c] leading-relaxed">
-            {activeComplaints > 0
-              ? `You have ${activeComplaints} active complaint${activeComplaints > 1 ? 's' : ''}.`
-              : 'No active complaints yet.'}
-          </p>
-        </DashboardCard>
+          itemTitle={latestComplaint?.subject}
+          itemDescription={
+            latestComplaint
+              ? latestComplaint.status === 'resolved'
+                ? 'Your complaint has been resolved.'
+                : latestComplaint.status === 'in_progress'
+                ? 'Our team is working on your complaint.'
+                : latestComplaint.description
+              : ''
+          }
+          dateLabel={
+            latestComplaint?.updated_at || latestComplaint?.created_at
+              ? `Updated: ${formatUpdatedTime(
+                  latestComplaint.updated_at || latestComplaint.created_at
+                )}`
+              : ''
+          }
+          status={latestComplaint?.status}
+          emptyText="No complaints submitted yet."
+        />
 
         <DashboardCard
           icon={<Utensils size={24} />}

@@ -32,6 +32,10 @@ const pageTitles = {
     label: 'Room Change',
     subtitle: 'Request a room change and view previous requests.',
   },
+  '/student/profile': {
+    label: 'Student Profile',
+    subtitle: 'View your student account and academic information.',
+  },
 }
 
 export default function DashboardTopbar() {

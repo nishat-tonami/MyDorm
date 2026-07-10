@@ -17,6 +17,7 @@ import StudentNoticesPage from './pages/student/StudentNoticesPage.jsx'
 import StudentMealPlanPage from './pages/student/StudentMealPlanPage.jsx'
 import StudentComplaintsPage from './pages/student/StudentComplaintsPage.jsx'
 import StudentRoomChangePage from './pages/student/StudentRoomChangePage.jsx'
+import StudentProfilePage from './pages/student/StudentProfilePage.jsx'
 
 import LoginModal from './components/LoginModal.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
@@ -74,6 +75,7 @@ export default function App() {
             <Route path="meal-plan" element={<StudentMealPlanPage />} />
             <Route path="complaints" element={<StudentComplaintsPage />} />
             <Route path="room-change" element={<StudentRoomChangePage />} />
+            <Route path="profile" element={<StudentProfilePage />} />
           </Route>
         </Route>
 

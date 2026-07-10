@@ -8,6 +8,7 @@ const titles = {
   '/student/meal-plan': 'Meal Plan',
   '/student/complaints': 'Complaints',
   '/student/room-change': 'Room Change',
+  '/student/profile': 'Profile',
 }
 
 export default function Breadcrumb() {

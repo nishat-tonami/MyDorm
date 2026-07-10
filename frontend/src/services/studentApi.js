@@ -1,14 +1,15 @@
-import axiosInstance from '../api/axiosInstance'
+import axiosInstance from '../api/axiosInstance';
 
-const ALLOCATION_ENDPOINT = '/student/allocation'
-const ROOM_CHANGE_BASE = '/room-changes'
+const ROOM_CHANGE_BASE = '/room-changes';
 
 export const studentApi = {
+  getMyProfile: () => axiosInstance.get('/student/profile'),
+
   getApplicationStatus: () => axiosInstance.get('/student/applications'),
 
-  applyForSeat: () => axiosInstance.post('/student/applications'),
+  applyForSeat: (payload) => axiosInstance.post('/student/applications', payload),
 
-  getMyAllocation: () => axiosInstance.get(ALLOCATION_ENDPOINT),
+  getMyAllocation: () => axiosInstance.get('/student/allocation'),
 
   getNotices: () => axiosInstance.get('/student/notices'),
 
@@ -21,4 +22,4 @@ export const studentApi = {
   getMyRoomChanges: () => axiosInstance.get(`${ROOM_CHANGE_BASE}/mine`),
 
   submitRoomChange: (payload) => axiosInstance.post(ROOM_CHANGE_BASE, payload),
-}
+};

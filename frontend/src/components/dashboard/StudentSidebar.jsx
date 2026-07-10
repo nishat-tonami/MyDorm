@@ -8,7 +8,6 @@ import {
   MessageSquare,
   Repeat2,
   User,
-  Lock,
   LogOut,
 } from 'lucide-react'
 
@@ -67,17 +66,12 @@ export default function StudentSidebar() {
 
         <div className="border-t border-[#f0eaea] my-5" />
 
-        <button className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-[#555] hover:bg-[#f9f6f6] hover:text-primary transition-colors text-left">
-          <User size={17} />
-          Profile
-        </button>
-
         <button
-          onClick={() => navigate('/change-password')}
+          onClick={() => navigate('/student/profile')}
           className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-[#555] hover:bg-[#f9f6f6] hover:text-primary transition-colors text-left"
         >
-          <Lock size={17} />
-          Change Password
+          <User size={17} />
+          Profile
         </button>
       </nav>
 
