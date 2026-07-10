@@ -80,7 +80,6 @@ CREATE TABLE IF NOT EXISTS beds (
   FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE
 );
 
--- Applications (one per student enforced by UNIQUE)
 CREATE TABLE IF NOT EXISTS applications (
   id         INT AUTO_INCREMENT PRIMARY KEY,
   student_id INT NOT NULL UNIQUE,
@@ -89,6 +88,33 @@ CREATE TABLE IF NOT EXISTS applications (
   applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS application_infos (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  application_id INT NOT NULL UNIQUE,
+
+  father_name VARCHAR(100) NOT NULL,
+  father_phone VARCHAR(20) NOT NULL,
+  mother_name VARCHAR(100) NOT NULL,
+  mother_phone VARCHAR(20) NOT NULL,
+
+  guardian_name VARCHAR(100) NOT NULL,
+  guardian_relation VARCHAR(50) NOT NULL,
+  guardian_phone VARCHAR(20) NOT NULL,
+
+  present_address TEXT NOT NULL,
+  permanent_address TEXT NOT NULL,
+
+  blood_group VARCHAR(10) NOT NULL,
+  medical_condition TEXT NULL,
+
+  declaration_accepted BOOLEAN NOT NULL DEFAULT FALSE,
+
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE CASCADE
 );
 
 -- Allocations (no unique_active_bed constraint — handled in transaction)

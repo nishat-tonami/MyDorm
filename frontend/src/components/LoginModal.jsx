@@ -63,10 +63,12 @@ export default function LoginModal({ onClose }) {
             onClose()
 
             if (user.is_default_password) {
-                navigate('/change-password')
-            } else {
-                navigate('/')
-            }
+    navigate('/change-password')
+} else if (user.role === 'admin') {
+    navigate('/admin/dashboard')
+} else {
+    navigate('/student/dashboard')
+}
 
         } catch (err) {
             console.log('LOGIN ERROR DEBUG:', err) // temporary
@@ -120,7 +122,7 @@ export default function LoginModal({ onClose }) {
                                 setLoginId(e.target.value)
                                 sessionStorage.setItem('mydorm_login_id', e.target.value)
                             }}
-                            placeholder="Registration No. or Admin ID"
+                            placeholder="Registration No."
                             required
                             className="w-full border border-primary/30 rounded-xl px-4 py-3 text-[14px] outline-none focus:border-primary transition-colors"
                         />
