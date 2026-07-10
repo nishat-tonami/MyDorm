@@ -16,62 +16,151 @@ const REVIEWABLE_STATUSES = [
 ];
 
 export const createStudent = async (req, res) => {
-    const { login_id, name, reg_number, email, department, session, phone } = req.body;
+    const loginId = String(req.body.login_id ?? '').trim()
+    const name = String(req.body.name ?? '').trim()
+    const regNumber = String(req.body.reg_number ?? '').trim()
+    const email = String(req.body.email ?? '').trim().toLowerCase()
+    const department = String(req.body.department ?? '').trim()
+    const session = String(req.body.session ?? '').trim()
+    const phone = String(req.body.phone ?? '').trim()
 
-    if(!login_id || !name || !reg_number || !email)
+    if (
+        !loginId ||
+        !name ||
+        !regNumber ||
+        !email ||
+        !department ||
+        !session ||
+        !phone
+    ) {
         return res.status(400).json({
-            message: 'login_id, name, reg_number and email are required'
-        });
+            message:
+                'login_id, name, reg_number, email, department, session and phone are required',
+        })
+    }
 
-    const conn = await pool.getConnection();
+    const emailIsValid =
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+
+    if (!emailIsValid) {
+        return res.status(400).json({
+            message: 'A valid email address is required',
+        })
+    }
+
+    const connection = await pool.getConnection()
 
     try {
-        await conn.beginTransaction();
+        await connection.beginTransaction()
 
-        const [existing] = await conn.query(
-            'SELECT id FROM users WHERE login_id = ?',
-            [login_id]
-        );
-        if(existing.length > 0) {
-            await conn.rollback();
-            return res.status(409).json({ message: 'login_id already exists' });
+        const [existingUsers] = await connection.query(
+            `
+            SELECT id, login_id, email
+            FROM users
+            WHERE login_id = ? OR email = ?
+            LIMIT 1
+            `,
+            [loginId, email]
+        )
+
+        if (existingUsers.length > 0) {
+            await connection.rollback()
+
+            if (existingUsers[0].login_id === loginId) {
+                return res.status(409).json({
+                    message: 'login_id already exists',
+                })
+            }
+
+            return res.status(409).json({
+                message: 'Email already exists',
+            })
         }
 
-        const [existingEmail] = await conn.query(
-            'SELECT id FROM users WHERE email = ?',
-            [email]
-        );
-        if(existingEmail.length > 0) {
-            await conn.rollback();
-            return res.status(409).json({ message: 'Email already exists' });
+        const [existingStudents] = await connection.query(
+            `
+            SELECT id
+            FROM students
+            WHERE reg_number = ?
+            LIMIT 1
+            `,
+            [regNumber]
+        )
+
+        if (existingStudents.length > 0) {
+            await connection.rollback()
+
+            return res.status(409).json({
+                message: 'Registration number already exists',
+            })
         }
 
-        const passwordHash = await bcrypt.hash(reg_number, 10);
+        const passwordHash = await bcrypt.hash(
+            regNumber,
+            10
+        )
 
-    
-        const [userResult] = await conn.query(
-            `INSERT INTO users (login_id, name, email, password_hash, role,is_default_password)
-             VALUES (?, ?, ?, ?, 'student', TRUE)`,
-            [login_id, name, email, passwordHash]
-        );
-        const userId = userResult.insertId;
+        const [userResult] = await connection.query(
+            `
+            INSERT INTO users (
+                login_id,
+                name,
+                email,
+                password_hash,
+                role,
+                is_default_password
+            )
+            VALUES (?, ?, ?, ?, 'student', TRUE)
+            `,
+            [
+                loginId,
+                name,
+                email,
+                passwordHash,
+            ]
+        )
 
-        await conn.query(
-            `INSERT INTO students (user_id, reg_number, department, session, phone)
-             VALUES (?, ?, ?, ?, ?)`,
-            [userId, reg_number, department || null, session || null, phone || null]
-        );
+        await connection.query(
+            `
+            INSERT INTO students (
+                user_id,
+                reg_number,
+                department,
+                session,
+                phone
+            )
+            VALUES (?, ?, ?, ?, ?)
+            `,
+            [
+                userResult.insertId,
+                regNumber,
+                department,
+                session,
+                phone,
+            ]
+        )
 
-        await conn.commit();
-        res.status(201).json({ message: 'Student account created successfully', userId });
+        await connection.commit()
 
-    } catch (err) {
-        await conn.rollback();
-        res.status(500).json({ message: 'Server error', error: err.message });
+        return res.status(201).json({
+            message: 'Student account created successfully',
+            userId: userResult.insertId,
+        })
+    } catch (error) {
+        await connection.rollback()
+
+        console.error(
+            'Create student error:',
+            error
+        )
+
+        return res.status(500).json({
+            message: 'Server error',
+        })
     } finally {
-        conn.release();
+        connection.release()
     }
-};
+}
 
 export const getApplications = async (req, res) => {
     try {
@@ -80,7 +169,7 @@ export const getApplications = async (req, res) => {
         const statusList = status ? status.split(',').map(s => s.trim()) : [];
 
         const invalidStatus = statusList.find(s => !APPLICATION_STATUSES.includes(s));
-        
+
         if (invalidStatus) {
             return res.status(400).json({
                 message: `Invalid status "${invalidStatus}". Allowed values: ${APPLICATION_STATUSES.join(', ')}`
@@ -250,8 +339,8 @@ You will receive another email once a bed has been allocated to you.
 Regards,
 MyDorm Administration
 `;
-    await sendMail(application.email, subject, text);
-}
+            await sendMail(application.email, subject, text);
+        }
 
         await conn.commit();
 

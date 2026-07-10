@@ -1,19 +1,80 @@
 import express from 'express';
-import { createStudent, getApplications, reviewApplication, deleteStudent, allocateBed, promoteWaitlistedApplication, getStudentDetails, searchStudents } from '../controllers/admin.controller.js';
-import { verifyToken, requireRole } from '../middleware/auth.js';
-import { createNotice, getNotices, updateNotice, deleteNotice } from '../controllers/notice.controller.js';
-import { createMealPlan, getMealPlans, updateMealPlan, deleteMealPlan } from '../controllers/meal.controller.js';
+
+import {
+    createStudent,
+    getApplications,
+    reviewApplication,
+    deleteStudent,
+    allocateBed,
+    promoteWaitlistedApplication,
+    getStudentDetails,
+    searchStudents,
+} from '../controllers/admin.controller.js';
+
+import {
+    bulkCreateStudents,
+    downloadStudentImportTemplate,
+} from '../controllers/bulkStudent.controller.js';
+
+import {
+    verifyToken,
+    requireRole,
+} from '../middleware/auth.js';
+
+import {
+    uploadStudentExcel,
+} from '../middleware/studentExcelUpload.js';
+
+import {
+    createNotice,
+    getNotices,
+    updateNotice,
+    deleteNotice,
+} from '../controllers/notice.controller.js';
+
+import {
+    createMealPlan,
+    getMealPlans,
+    updateMealPlan,
+    deleteMealPlan,
+} from '../controllers/meal.controller.js';
 
 const router = express.Router();
 
-// Student management
+
+// Create one student account
 router.post(
-    '/students', 
-    verifyToken, 
-    requireRole('admin'), 
+    '/students',
+    verifyToken,
+    requireRole('admin'),
     createStudent
 );
 
+/*
+ * Static bulk routes must remain before:
+ * GET /students/:regNumber
+ *Otherwise Express could interpret "bulk-template"
+ * as a registration number.
+ */
+
+// Download the student-import Excel template
+router.get(
+    '/students/bulk-template',
+    verifyToken,
+    requireRole('admin'),
+    downloadStudentImportTemplate
+);
+
+// Create multiple student accounts from Excel
+router.post(
+    '/students/bulk',
+    verifyToken,
+    requireRole('admin'),
+    uploadStudentExcel,
+    bulkCreateStudents
+);
+
+// Search or list students
 router.get(
     '/students',
     verifyToken,
@@ -21,6 +82,7 @@ router.get(
     searchStudents
 );
 
+// Get one student by registration number
 router.get(
     '/students/:regNumber',
     verifyToken,
@@ -28,6 +90,7 @@ router.get(
     getStudentDetails
 );
 
+// Delete one student
 router.delete(
     '/students/:id',
     verifyToken,
@@ -35,7 +98,10 @@ router.delete(
     deleteStudent
 );
 
+// =====================================================
 // Applications
+// =====================================================
+
 router.get(
     '/applications',
     verifyToken,
@@ -64,7 +130,10 @@ router.put(
     reviewApplication
 );
 
+// =====================================================
 // Notices
+// =====================================================
+
 router.post(
     '/notices',
     verifyToken,
@@ -93,7 +162,10 @@ router.delete(
     deleteNotice
 );
 
-//Meals
+// =====================================================
+// Meal plans
+// =====================================================
+
 router.post(
     '/meal-plans',
     verifyToken,
