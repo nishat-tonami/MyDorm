@@ -12,7 +12,8 @@ const APPLICATION_STATUSES = [
 
 const REVIEWABLE_STATUSES = [
     'approved',
-    'rejected'
+    'rejected',
+    'waitlisted'
 ];
 
 export const createStudent = async (req, res) => {
@@ -232,7 +233,7 @@ export const reviewApplication = async (req, res) => {
 
     if (!REVIEWABLE_STATUSES.includes(status)) {
         return res.status(400).json({
-            message: 'Status must be approved or rejected'
+            message: 'Status must be approved, rejected, or waitlisted'
         });
     }
 
@@ -342,13 +343,37 @@ MyDorm Administration
             await sendMail(application.email, subject, text);
         }
 
+        if (status === 'waitlisted') {
+            const subject = 'Dorm Seat Application Waitlisted';
+
+            const text = `
+Dear ${application.name},
+
+Your dorm seat application has been placed on the waiting list.
+
+This means there are currently no seats available for allocation. If a seat becomes available, your application may be promoted for review.
+
+Regards,
+MyDorm Administration
+`;
+
+            await sendMail(
+                application.email,
+                subject,
+                text
+            );
+        }
+
         await conn.commit();
 
+        const messages = {
+            approved: 'Application approved successfully',
+            rejected: 'Application rejected successfully',
+            waitlisted: 'Application waitlisted successfully'
+        };
+
         res.status(200).json({
-            message:
-                status === 'approved'
-                    ? 'Application approved successfully'
-                    : 'Application rejected successfully'
+            message: messages[status]
         });
 
     } catch (err) {
@@ -363,6 +388,329 @@ MyDorm Administration
     }
 };
 
+export const getApplicationDetails = async (req, res) => {
+    const { id } = req.params;
+
+    try {
+        const [rows] = await pool.query(
+            `
+            SELECT
+                a.id,
+                a.status,
+                a.rejection_reason,
+                a.applied_at,
+                a.updated_at,
+
+                u.name,
+                u.email,
+
+                s.reg_number,
+                s.department,
+                s.session,
+                s.phone,
+
+                ai.father_name,
+                ai.father_phone,
+                ai.mother_name,
+                ai.mother_phone,
+
+                ai.guardian_name,
+                ai.guardian_relation,
+                ai.guardian_phone,
+
+                ai.present_address,
+                ai.permanent_address,
+
+                ai.blood_group,
+                ai.medical_condition,
+                ai.declaration_accepted,
+
+                al.bed_id AS allocated_bed_id
+
+            FROM applications a
+
+            JOIN students s
+                ON a.student_id = s.id
+
+            JOIN users u
+                ON s.user_id = u.id
+
+            JOIN application_infos ai
+                ON ai.application_id = a.id
+
+            LEFT JOIN allocations al
+            ON al.student_id = s.id
+
+            WHERE a.id = ?
+            `,
+            [id]
+        );
+
+        if (rows.length === 0) {
+            return res.status(404).json({
+                message: "Application not found"
+            });
+        }
+
+        const application = rows[0];
+
+        return res.status(200).json({
+            id: application.id,
+            status: application.status,
+            rejection_reason: application.rejection_reason,
+            applied_at: application.applied_at,
+            updated_at: application.updated_at,
+            allocated_bed_id: application.allocated_bed_id,
+
+            student: {
+                name: application.name,
+                email: application.email,
+                reg_number: application.reg_number,
+                department: application.department,
+                session: application.session,
+                phone: application.phone
+            },
+
+            applicationInfo: {
+                father_name: application.father_name,
+                father_phone: application.father_phone,
+                mother_name: application.mother_name,
+                mother_phone: application.mother_phone,
+
+                guardian_name: application.guardian_name,
+                guardian_relation: application.guardian_relation,
+                guardian_phone: application.guardian_phone,
+
+                present_address: application.present_address,
+                permanent_address: application.permanent_address,
+
+                blood_group: application.blood_group,
+                medical_condition: application.medical_condition,
+                declaration_accepted:
+                    application.declaration_accepted
+            }
+        });
+    } catch (err) {
+        console.error("Get application details error:", err);
+
+        return res.status(500).json({
+            message: "Server error"
+        });
+    }
+};
+
+export const getDormHierarchy = async (req, res) => {
+    try {
+        const [rows] = await pool.query(`
+            SELECT
+                b.id AS building_id,
+                b.name AS building_name,
+                b.description,
+
+                bl.id AS block_id,
+                bl.name AS block_name,
+                bl.block_prefix,
+
+                r.id AS room_id,
+                r.room_number,
+                r.floor,
+                r.capacity,
+
+                bd.id AS bed_id,
+                bd.bed_number,
+                bd.status
+
+            FROM buildings b
+            LEFT JOIN blocks bl
+                ON bl.building_id = b.id
+            LEFT JOIN rooms r
+                ON r.block_id = bl.id
+            LEFT JOIN beds bd
+                ON bd.room_id = r.id
+
+            ORDER BY
+                b.name,
+                bl.name,
+                r.floor,
+                r.room_number,
+                bd.bed_number;
+        `);
+
+        const buildings = [];
+
+        for (const row of rows) {
+            let building = buildings.find(
+                (b) => b.id === row.building_id
+            );
+
+            if (!building) {
+                building = {
+                    id: row.building_id,
+                    name: row.building_name,
+                    description: row.description,
+                    blocks: [],
+                };
+
+                buildings.push(building);
+            }
+
+            if (!row.block_id) continue;
+
+            let block = building.blocks.find(
+                (b) => b.id === row.block_id
+            );
+
+            if (!block) {
+                block = {
+                    id: row.block_id,
+                    name: row.block_name,
+                    block_prefix: row.block_prefix,
+                    rooms: [],
+                };
+
+                building.blocks.push(block);
+            }
+
+            if (!row.room_id) continue;
+
+            let room = block.rooms.find(
+                (r) => r.id === row.room_id
+            );
+
+            if (!room) {
+                room = {
+                    id: row.room_id,
+                    room_number: row.room_number,
+                    floor: row.floor,
+                    capacity: row.capacity,
+                    beds: [],
+                };
+
+                block.rooms.push(room);
+            }
+
+            if (!row.bed_id) continue;
+
+            room.beds.push({
+                id: row.bed_id,
+                bed_number: row.bed_number,
+                status: row.status,
+            });
+        }
+
+        res.json(buildings);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({
+            error: "Failed to fetch dorm hierarchy.",
+        });
+    }
+};
+
+export const getBeds = async (req, res) => {
+    try {
+        const [beds] = await pool.query(
+            `
+            SELECT
+    b.id,
+    b.bed_number,
+    b.status,
+
+    r.id AS room_id,
+    r.room_number,
+    r.floor,
+
+    bl.id AS block_id,
+    bl.name AS block_name,
+    bl.block_prefix,
+
+    bd.id AS building_id,
+    bd.name AS building_name
+
+FROM beds b
+
+JOIN rooms r
+    ON b.room_id = r.id
+
+JOIN blocks bl
+    ON r.block_id = bl.id
+
+JOIN buildings bd
+    ON bl.building_id = bd.id
+
+ORDER BY
+    bd.name,
+    bl.name,
+    r.floor,
+    r.room_number,
+    b.bed_number;
+            `
+        );
+
+        const buildings = [];
+
+        for (const row of beds) {
+
+            let building = buildings.find(
+                b => b.id === row.building_id
+            );
+
+            if (!building) {
+                building = {
+                    id: row.building_id,
+                    name: row.building_name,
+                    blocks: []
+                };
+
+                buildings.push(building);
+            }
+
+            let block = building.blocks.find(
+                b => b.id === row.block_id
+            );
+
+            if (!block) {
+                block = {
+                    id: row.block_id,
+                    name: row.block_name,
+                    prefix: row.block_prefix,
+                    rooms: []
+                };
+
+                building.blocks.push(block);
+            }
+
+            let room = block.rooms.find(
+                r => r.id === row.room_id
+            );
+
+            if (!room) {
+                room = {
+                    id: row.room_id,
+                    room_number: row.room_number,
+                    floor: row.floor,
+                    beds: []
+                };
+
+                block.rooms.push(room);
+            }
+
+            room.beds.push({
+                id: row.id,
+                bed_number: row.bed_number,
+                status: row.status
+            });
+        }
+
+        return res.status(200).json(buildings);
+    } catch (err) {
+        console.error("Get beds error:", err);
+
+        return res.status(500).json({
+            message: "Server error"
+        });
+    }
+};
 export const getStudentDetails = async (req, res) => {
     try {
         const { regNumber } = req.params;
@@ -478,11 +826,12 @@ ORDER BY created_at DESC`, [student.student_id]);
 
 export const allocateBed = async (req, res) => {
     const applicationId = req.params.id;
-    const { bed_id, start_date } = req.body;
+    const { bed_id } = req.body;
+    const start_date = new Date();
 
-    if (!bed_id || !start_date) {
+    if (!bed_id) {
         return res.status(400).json({
-            message: 'bed_id and start_date are required'
+            message: 'bed_id is required'
         });
     }
 
@@ -777,5 +1126,59 @@ export const deleteStudent = async (req, res) => {
         res.status(500).json({ message: 'Server error', error: err.message });
     } finally {
         conn.release();
+    }
+};
+
+export const getDashboardOverview = async (req, res) => {
+    try {
+
+        const [[stats]] = await pool.query(`
+    SELECT
+        (SELECT COUNT(*) FROM applications WHERE status = 'pending') AS pendingApplications,
+        (SELECT COUNT(*) FROM applications WHERE status = 'waitlisted') AS waitlistedApplications,
+        (SELECT COUNT(*) FROM beds WHERE status = 'occupied') AS occupiedBeds,
+        (SELECT COUNT(*) FROM beds WHERE status = 'available') AS availableBeds,
+        (SELECT COUNT(*) FROM complaints WHERE status = 'pending') AS pendingComplaints,
+        (SELECT COUNT(*) FROM complaints WHERE status='in_progress') AS inProgressComplaints,
+        (SELECT COUNT(*) FROM room_change_requests WHERE status = 'pending') AS pendingRoomChangeRequests
+`);
+        const [recentApplications] = await pool.query(`
+    SELECT
+        a.id,
+        u.name,
+        s.reg_number,
+        a.status,
+        a.applied_at
+    FROM applications a
+    JOIN students s ON a.student_id = s.id
+    JOIN users u ON s.user_id = u.id
+    ORDER BY a.applied_at DESC
+    LIMIT 5
+`);
+        const [recentComplaints] = await pool.query(`
+    SELECT
+        c.id,
+        u.name,
+        s.reg_number,
+        c.subject,
+        c.status,
+        c.created_at
+    FROM complaints c
+    JOIN students s ON c.student_id = s.id
+    JOIN users u ON s.user_id = u.id
+    ORDER BY c.created_at DESC
+    LIMIT 5
+`);
+
+        return res.status(200).json({
+            stats,
+            recentApplications,
+            recentComplaints
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({
+            message: 'Failed to load dashboard overview',
+        });
     }
 };

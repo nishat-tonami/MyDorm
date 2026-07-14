@@ -5,10 +5,13 @@ import { Outlet, useLocation } from 'react-router-dom'
 import Logo from '../Logo.jsx'
 import StudentSidebar from './StudentSidebar.jsx'
 import DashboardTopbar from './DashboardTopbar.jsx'
+import AdminSidebar from './AdminSidebar.jsx'
+import { useAuth } from '../../context/AuthContext.jsx'
 
 export default function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const location = useLocation()
+  const { user } = useAuth()
 
   useEffect(() => {
     setSidebarOpen(false)
@@ -16,10 +19,17 @@ export default function DashboardLayout() {
 
   return (
     <div className="min-h-screen bg-[#f7f4f4] font-body overflow-x-hidden">
-      <StudentSidebar
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-      />
+      {user?.role === 'student' ? (
+        <StudentSidebar
+          isOpen={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+        />
+      ) : (
+        <AdminSidebar
+          isOpen={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+        />
+      )}
 
       {/* Mobile dashboard header */}
       <header className="lg:hidden sticky top-0 z-30 h-[68px] bg-white border-b border-[#f0eaea] px-4 sm:px-6 flex items-center justify-between">

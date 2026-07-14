@@ -37,18 +37,59 @@ const pageTitles = {
     label: 'Student Profile',
     subtitle: 'View your account and academic information.',
   },
+  '/admin/dashboard': {
+    label: 'Admin Dashboard',
+    subtitle: 'Monitor and manage dormitory operations.',
+  },
+  '/admin/applications': {
+    label: 'Applications',
+    subtitle: 'Review and manage student applications.',
+  },
+  '/admin/students': {
+    label: 'Students',
+    subtitle: 'View and manage student accounts.',
+  },
+  '/admin/allocations': {
+    label: 'Allocations',
+    subtitle: 'Assign and manage room allocations.',
+  },
+  '/admin/complaints': {
+    label: 'Complaints',
+    subtitle: 'Review and resolve student complaints.',
+  },
+  '/admin/room-change-requests': {
+    label: 'Room Change Requests',
+    subtitle: 'Review room change requests.',
+  },
+  '/admin/notices': {
+    label: 'Notices',
+    subtitle: 'Publish and manage dorm notices.',
+  },
+  '/admin/meal-plan': {
+    label: 'Meal Plan',
+    subtitle: 'Manage the dormitory meal plan.',
+  },
+  '/admin/profile': {
+    label: 'Admin Profile',
+    subtitle: 'View your account information.',
+  },
 }
 
 export default function DashboardTopbar() {
   const { user } = useAuth()
   const location = useLocation()
 
+  const isAdmin = location.pathname.startsWith('/admin')
+
   const page =
     pageTitles[location.pathname] ||
-    pageTitles['/student/dashboard']
+    pageTitles[
+    isAdmin ? '/admin/dashboard' : '/student/dashboard'
+    ]
 
   const isDashboard =
-    location.pathname === '/student/dashboard'
+    location.pathname === '/student/dashboard' ||
+    location.pathname === '/admin/dashboard'
 
   const handleRefresh = () => {
     window.dispatchEvent(
@@ -63,7 +104,7 @@ export default function DashboardTopbar() {
 
         <h1 className="font-heading text-[31px] sm:text-[36px] lg:text-[40px] font-black text-[#1a1a1a] leading-[1.12] break-words">
           {isDashboard
-            ? `Welcome back, ${user?.name || 'Student'}`
+            ? `Welcome back, ${user?.name || (isAdmin ? 'Admin' : 'Student')}`
             : page.label}
         </h1>
 
