@@ -2,13 +2,17 @@ import express from 'express';
 
 import {
     createStudent,
+    getDashboardOverview,
     getApplications,
+    getApplicationDetails,
+    getDormHierarchy,
     reviewApplication,
     deleteStudent,
     allocateBed,
     promoteWaitlistedApplication,
     getStudentDetails,
     searchStudents,
+    getBeds,
 } from '../controllers/admin.controller.js';
 
 import {
@@ -58,6 +62,13 @@ router.post(
  */
 
 // Download the student-import Excel template
+router.get(
+    '/dashboard',
+    verifyToken,
+    requireRole('admin'),
+    getDashboardOverview
+);
+
 router.get(
     '/students/bulk-template',
     verifyToken,
@@ -110,6 +121,20 @@ router.get(
 );
 
 router.put(
+    '/applications/:id',
+    verifyToken,
+    requireRole('admin'),
+    reviewApplication
+);
+
+router.get(
+    '/applications/:id',
+    verifyToken,
+    requireRole('admin'),
+    getApplicationDetails
+);
+
+router.put(
     '/applications/:id/promote',
     verifyToken,
     requireRole('admin'),
@@ -123,13 +148,14 @@ router.put(
     allocateBed
 );
 
-router.put(
-    '/applications/:id',
-    verifyToken,
-    requireRole('admin'),
-    reviewApplication
-);
+router.get('/dorm', verifyToken, requireRole('admin'), getDormHierarchy);
 
+router.get(
+    "/beds",
+    verifyToken,
+    requireRole("admin"),
+    getBeds
+);
 // =====================================================
 // Notices
 // =====================================================

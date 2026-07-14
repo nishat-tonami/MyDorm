@@ -22,21 +22,17 @@ import StudentProfilePage from './pages/student/StudentProfilePage.jsx'
 import LoginModal from './components/LoginModal.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 
-function AdminPlaceholder() {
-  return (
-    <div className="min-h-screen bg-[#f5f0f0] flex items-center justify-center font-body px-6">
-      <div className="bg-white rounded-2xl p-10 shadow-sm border border-[#f0eaea] text-center max-w-[420px]">
-        <h1 className="font-heading text-3xl font-black text-[#1a1a1a] mb-3">
-          Admin Dashboard
-        </h1>
-
-        <p className="text-[#777] text-sm leading-relaxed">
-          Admin dashboard will be built after the student dashboard.
-        </p>
-      </div>
-    </div>
-  )
-}
+import AdminDashboardOverview from './pages/admin/AdminDashboardOverview.jsx'
+import AdminApplicationsPage from './pages/admin/AdminApplicationsPage.jsx'
+import AdminStudentsPage from './pages/admin/AdminStudentsPage.jsx'
+import AdminAllocationsPage from './pages/admin/AdminAllocationsPage.jsx'
+import AdminComplaintsPage from './pages/admin/AdminComplaintsPage.jsx'
+import AdminRoomChangeRequestsPage from './pages/admin/AdminRoomChangeRequestsPage.jsx'
+import AdminNoticesPage from './pages/admin/AdminNoticesPage.jsx'
+import AdminMealPlanPage from './pages/admin/AdminMealPlanPage.jsx'
+import AdminProfilePage from './pages/admin/AdminProfilePage.jsx'
+import AdminAllocateBedPage from "./pages/admin/AdminAllocateBedPage";
+import AdminDormManagementPage from "./pages/admin/AdminDormManagementPage";
 
 export default function App() {
   const { isLoading } = useAuth()
@@ -80,7 +76,27 @@ export default function App() {
         </Route>
 
         <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
-          <Route path="/admin/dashboard" element={<AdminPlaceholder />} />
+          <Route path="/admin" element={<DashboardLayout />}>
+            <Route index element={<Navigate to="/admin/dashboard" replace />} />
+
+            <Route path="dashboard" element={<AdminDashboardOverview />} />
+            <Route path="applications" element={<AdminApplicationsPage />} />
+            <Route path="dorm" element={<AdminDormManagementPage />} />
+            <Route path="students" element={<AdminStudentsPage />} />
+            <Route path="allocations" element={<AdminAllocationsPage />} />
+            <Route path="complaints" element={<AdminComplaintsPage />} />
+            <Route
+              path="applications/:id/allocate"
+              element={<AdminAllocateBedPage />}
+            />
+            <Route
+              path="room-change-requests"
+              element={<AdminRoomChangeRequestsPage />}
+            />
+            <Route path="notices" element={<AdminNoticesPage />} />
+            <Route path="meal-plan" element={<AdminMealPlanPage />} />
+            <Route path="profile" element={<AdminProfilePage />} />
+          </Route>
         </Route>
       </Routes>
 

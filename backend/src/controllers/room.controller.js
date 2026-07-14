@@ -162,6 +162,61 @@ export const getBedsByRoom = async (req, res) => {
   }
 };
 
+export const updateBuilding = async (req, res) => {
+  const { id } = req.params;
+  const { name, description } = req.body;
+
+  if (!name?.trim()) {
+    return res.status(400).json({
+      message: "Building name is required",
+    });
+  }
+
+  try {
+   
+    const [existing] = await pool.query(
+      `SELECT id
+       FROM buildings
+       WHERE name = ?
+       AND id <> ?`,
+      [name.trim(), id]
+    );
+
+    if (existing.length > 0) {
+      return res.status(409).json({
+        message: "A building with this name already exists",
+      });
+    }
+
+    const [result] = await pool.query(
+      `UPDATE buildings
+       SET name = ?, description = ?
+       WHERE id = ?`,
+      [
+        name.trim(),
+        description?.trim() || null,
+        id,
+      ]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        message: "Building not found",
+      });
+    }
+
+    res.json({
+      message: "Building updated successfully",
+    });
+
+  } catch (err) {
+    res.status(500).json({
+      message: "Server error",
+      error: err.message,
+    });
+  }
+};
+
 export const updateBedStatus = async (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
