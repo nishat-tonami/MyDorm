@@ -18,9 +18,6 @@ export const adminApi = {
 
     promoteApplication: (id) =>
         axiosInstance.put(`/admin/applications/${id}/promote`),
-
-    allocateBed: (id, data) =>
-        axiosInstance.put(`/admin/applications/${id}/allocate`, data),
     
     addBuilding: (payload) =>
         axiosInstance.post('/admin/buildings', payload),
