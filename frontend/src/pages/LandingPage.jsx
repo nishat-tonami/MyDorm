@@ -1,7 +1,15 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+
 import { useUI } from '../context/UIContext.jsx'
+import { useAuth } from '../context/AuthContext.jsx'
+
 import Navbar from '../components/Navbar.jsx'
 import Feature from '../components/Feature.jsx'
 import Footer from '../components/Footer.jsx'
+import AlreadyLoggedInModal from '../components/AlreadyLoggedInModal.jsx'
+
+import { getAuthenticatedRoute } from '../utils/authNavigation.js'
 
 const steps = [
   {
@@ -27,8 +35,18 @@ const steps = [
 ]
 
 const blobs = [
-  { size: 130, opacity: 0.08, top: '-40px', left: '-30px' },
-  { size: 110, opacity: 0.07, bottom: '-35px', right: '-25px' },
+  {
+    size: 130,
+    opacity: 0.08,
+    top: '-40px',
+    left: '-30px',
+  },
+  {
+    size: 110,
+    opacity: 0.07,
+    bottom: '-35px',
+    right: '-25px',
+  },
   {
     size: 72,
     opacity: 0.06,
@@ -43,13 +61,33 @@ const blobs = [
     right: '14%',
     transform: 'translateY(-50%)',
   },
-  { size: 44, opacity: 0.05, top: '18px', right: '30%' },
-  { size: 56, opacity: 0.05, bottom: '18px', left: '28%' },
+  {
+    size: 44,
+    opacity: 0.05,
+    top: '18px',
+    right: '30%',
+  },
+  {
+    size: 56,
+    opacity: 0.05,
+    bottom: '18px',
+    left: '28%',
+  },
 ]
 
 const darkBlobs = [
-  { size: 120, opacity: 0.04, top: '-35px', left: '-25px' },
-  { size: 100, opacity: 0.03, bottom: '-30px', right: '-20px' },
+  {
+    size: 120,
+    opacity: 0.04,
+    top: '-35px',
+    left: '-25px',
+  },
+  {
+    size: 100,
+    opacity: 0.03,
+    bottom: '-30px',
+    right: '-20px',
+  },
   {
     size: 60,
     opacity: 0.03,
@@ -64,8 +102,18 @@ const darkBlobs = [
     right: '16%',
     transform: 'translateY(-50%)',
   },
-  { size: 38, opacity: 0.03, top: '14px', right: '32%' },
-  { size: 48, opacity: 0.03, bottom: '14px', left: '26%' },
+  {
+    size: 38,
+    opacity: 0.03,
+    top: '14px',
+    right: '32%',
+  },
+  {
+    size: 48,
+    opacity: 0.03,
+    bottom: '14px',
+    left: '26%',
+  },
 ]
 
 function DormIllustration() {
@@ -74,18 +122,21 @@ function DormIllustration() {
       <div className="relative w-[210px] h-[250px] xl:w-[220px] xl:h-[260px] bg-white rounded-2xl border border-[#f1c5cb] shadow-sm overflow-hidden">
         <div className="absolute top-0 left-0 w-full h-[52px] bg-primary rounded-t-2xl">
           <div className="absolute top-4 left-6 w-20 h-3 rounded-full bg-white/35" />
+
           <div className="absolute top-4 right-6 w-10 h-3 rounded-full bg-white/35" />
         </div>
 
         <div className="absolute top-[78px] left-1/2 -translate-x-1/2 grid grid-cols-3 gap-3 xl:gap-4">
-          {Array.from({ length: 9 }).map((_, index) => (
-            <div
-              key={index}
-              className="w-9 h-8 xl:w-10 xl:h-9 rounded-lg bg-[#fdf0f1] border border-[#f2ccd1] flex items-center justify-center"
-            >
-              <div className="w-4 h-4 rounded-full bg-primary/25" />
-            </div>
-          ))}
+          {Array.from({ length: 9 }).map(
+            (_, index) => (
+              <div
+                key={index}
+                className="w-9 h-8 xl:w-10 xl:h-9 rounded-lg bg-[#fdf0f1] border border-[#f2ccd1] flex items-center justify-center"
+              >
+                <div className="w-4 h-4 rounded-full bg-primary/25" />
+              </div>
+            ),
+          )}
         </div>
 
         <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[58px] h-[74px] bg-[#1f1f1f] rounded-t-2xl">
@@ -93,16 +144,25 @@ function DormIllustration() {
         </div>
 
         <div className="absolute bottom-4 left-5 w-7 h-7 rounded-full bg-primary/20" />
+
         <div className="absolute bottom-4 right-5 w-7 h-7 rounded-full bg-primary/20" />
       </div>
 
       <div className="absolute top-8 left-3 xl:left-[-26px] bg-white rounded-2xl px-4 py-3 shadow-[0_10px_25px_rgba(0,0,0,0.08)] border border-[#f3eeee]">
-        <p className="text-[11px] text-[#999] mb-1">Seat Status</p>
-        <p className="text-sm font-bold text-primary">Approved</p>
+        <p className="text-[11px] text-[#999] mb-1">
+          Seat Status
+        </p>
+
+        <p className="text-sm font-bold text-primary">
+          Approved
+        </p>
       </div>
 
       <div className="absolute bottom-10 right-3 xl:right-[-24px] bg-white rounded-2xl px-4 py-3 shadow-[0_10px_25px_rgba(0,0,0,0.08)] border border-[#f3eeee]">
-        <p className="text-[11px] text-[#999] mb-1">Room</p>
+        <p className="text-[11px] text-[#999] mb-1">
+          Room
+        </p>
+
         <p className="text-sm font-bold text-[#1a1a1a]">
           Block A • 204
         </p>
@@ -113,6 +173,46 @@ function DormIllustration() {
 
 export default function LandingPage() {
   const { setShowLogin } = useUI()
+  const { user } = useAuth()
+  const navigate = useNavigate()
+
+  const [
+    showAlreadyLoggedIn,
+    setShowAlreadyLoggedIn,
+  ] = useState(false)
+
+  const handleGetStarted = () => {
+    if (!user) {
+      setShowLogin(true)
+      return
+    }
+
+    setShowLogin(false)
+
+    const destination =
+      getAuthenticatedRoute(user)
+
+    navigate(destination)
+  }
+
+  const handleSignIn = () => {
+    if (!user) {
+      setShowLogin(true)
+      return
+    }
+
+    setShowLogin(false)
+    setShowAlreadyLoggedIn(true)
+  }
+
+  const handleContinueToDashboard = () => {
+    setShowAlreadyLoggedIn(false)
+
+    const destination =
+      getAuthenticatedRoute(user)
+
+    navigate(destination)
+  }
 
   return (
     <div className="min-h-screen bg-white font-body overflow-x-hidden">
@@ -141,13 +241,16 @@ export default function LandingPage() {
                 </h1>
 
                 <p className="text-[14px] sm:text-[15px] text-[#888] leading-[1.75] max-w-[460px] mb-8 sm:mb-10">
-                  Seat applications, bed allocation, room transfers,
-                  complaints, notices, and meal plans—all in one place.
-                  Built for SUST dormitory students and administrators.
+                  Seat applications, bed allocation,
+                  room transfers, complaints, notices,
+                  and meal plans—all in one place. Built
+                  for SUST dormitory students and
+                  administrators.
                 </p>
 
                 <button
-                  onClick={() => setShowLogin(true)}
+                  type="button"
+                  onClick={handleGetStarted}
                   className="inline-flex items-center gap-3 bg-[#1a1a1a] hover:bg-[#333] text-white rounded-full px-6 sm:px-7 py-3.5 text-[14px] sm:text-[15px] font-semibold transition-colors"
                 >
                   Get started
@@ -191,8 +294,8 @@ export default function LandingPage() {
                 </h2>
 
                 <p className="text-[14px] sm:text-[15px] text-white/80 leading-[1.75] max-w-[290px] mx-auto mb-7">
-                  No queues and no paperwork. Apply online, get
-                  notified, and move in.
+                  No queues and no paperwork. Apply
+                  online, get notified, and move in.
                 </p>
 
                 <div className="inline-flex items-center gap-1.5 bg-white/20 rounded-full px-4 py-2 text-xs font-semibold text-white">
@@ -226,12 +329,14 @@ export default function LandingPage() {
                 </h3>
 
                 <p className="text-[13px] sm:text-[14px] text-[#aaa] leading-[1.7] max-w-[290px] mx-auto mb-5">
-                  Access your dashboard, manage applications, track
-                  updates, and use all MyDorm features.
+                  Access your dashboard, manage
+                  applications, track updates, and use
+                  all MyDorm features.
                 </p>
 
                 <button
-                  onClick={() => setShowLogin(true)}
+                  type="button"
+                  onClick={handleSignIn}
                   className="inline-flex items-center gap-2 bg-white text-[#1a1a1a] rounded-full px-5 py-2.5 text-sm font-semibold hover:bg-[#f0f0f0] transition-colors"
                 >
                   Sign in →
@@ -284,6 +389,17 @@ export default function LandingPage() {
       </section>
 
       <Footer />
+
+      <AlreadyLoggedInModal
+        open={showAlreadyLoggedIn}
+        user={user}
+        onClose={() =>
+          setShowAlreadyLoggedIn(false)
+        }
+        onContinue={
+          handleContinueToDashboard
+        }
+      />
     </div>
   )
 }
