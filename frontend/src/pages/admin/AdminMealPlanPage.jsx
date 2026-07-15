@@ -17,8 +17,8 @@ export default function AdminMealPlanPage() {
     return (
         <div className="space-y-6">
             <PageHeader
-                title="Meal Plan"
-                description="Create, edit, publish, and manage weekly dormitory meal plans."
+                title="Weekly Menu Management"
+                description="Prepare and maintain weekly dining schedules for dormitory residents."
                 actions={
                     <button
                         type="button"

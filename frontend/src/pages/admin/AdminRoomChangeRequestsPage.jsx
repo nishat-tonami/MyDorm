@@ -23,8 +23,8 @@ export default function AdminRoomChangeRequestsPage() {
     return (
         <div className="space-y-6">
             <PageHeader
-                title="Room Change Requests"
-                description="Review student room change requests, assign available beds, or reject requests with a reason."
+                title="Request Management"
+                description="Track, review, and process student room change applications"
             />
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
