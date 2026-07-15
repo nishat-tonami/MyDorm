@@ -1,5 +1,3 @@
-import { Eye, CheckCircle, ArrowUpCircle, BedDouble } from "lucide-react";
-
 import EmptyState from "../../EmptyState";
 import SectionBox from "../../SectionBox";
 import StatusBadge from "../../StatusBadge";

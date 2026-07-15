@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 
-import Breadcrumb from "../../components/dashboard/Breadcrumb";
 import LoadingState from "../../components/dashboard/LoadingState";
-import PageHeader from "../../components/dashboard/PageHeader";
 import SectionBox from "../../components/dashboard/SectionBox";
 
 import BuildingCard from "../../components/dashboard/admin/dorm/BuildingCard";
@@ -22,6 +20,10 @@ const AdminDormManagementPage = () => {
     const [creatingBuilding, setCreatingBuilding] = useState(false);
 
     const [editingBuilding, setEditingBuilding] = useState(null);
+
+    const [statusModalOpen, setStatusModalOpen] = useState(false);
+    const [selectedStatusBuilding, setSelectedStatusBuilding] = useState(null);
+    const [updatingStatus, setUpdatingStatus] = useState(false);
 
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [selectedBuilding, setSelectedBuilding] = useState(null);
@@ -46,6 +48,42 @@ const AdminDormManagementPage = () => {
         }
     };
 
+    const handleToggleBuildingStatus = async () => {
+    if (!selectedStatusBuilding) return;
+
+    const newStatus =
+        selectedStatusBuilding.status === "active"
+            ? "maintenance"
+            : "active";
+
+    try {
+        setUpdatingStatus(true);
+
+        await adminApi.updateBuildingStatus(
+            selectedStatusBuilding.id,
+            newStatus
+        );
+
+        await fetchDormHierarchy();
+
+        showSuccessToast(
+            `Building marked as ${newStatus}.`
+        );
+
+        setStatusModalOpen(false);
+        setSelectedStatusBuilding(null);
+    } catch (err) {
+        console.error(err);
+
+        showErrorToast(
+            err.response?.data?.message ||
+            "Failed to update building status."
+        );
+    } finally {
+        setUpdatingStatus(false);
+    }
+};
+ 
     const handleCreateBuilding = async (form) => {
         try {
             setCreatingBuilding(true);
@@ -97,7 +135,7 @@ const AdminDormManagementPage = () => {
             setCreatingBuilding(false);
         }
     };
-
+    
     const handleDeleteBuilding = async () => {
         if (!selectedBuilding) return;
 
@@ -133,26 +171,6 @@ const AdminDormManagementPage = () => {
 
     return (
         <>
-            <Breadcrumb />
-
-            <PageHeader
-                title="Dorm Management"
-                description="Manage buildings, blocks, rooms, and beds."
-                actions={
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setEditingBuilding(null);
-                            setShowBuildingModal(true);
-                        }}
-                        className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90"
-                    >
-                        <Plus size={18} />
-                        Add Building
-                    </button>
-                }
-            />
-
             <div className="mt-8">
                 <SectionBox>
                     <div className="space-y-6">
@@ -160,13 +178,17 @@ const AdminDormManagementPage = () => {
                             <BuildingCard
                                 key={building.id}
                                 building={building}
-                                onEdit={(building) => {
+                                onEdit={() => {
                                     setEditingBuilding(building);
                                     setShowBuildingModal(true);
                                 }}
-                                onDelete={(building) => {
+                                onDelete={() => {
                                     setSelectedBuilding(building);
                                     setDeleteModalOpen(true);
+                                }}
+                                onToggleStatus={(building) => {
+                                    setSelectedStatusBuilding(building);
+                                    setStatusModalOpen(true);
                                 }}
                             />
                         ))}
@@ -206,6 +228,30 @@ const AdminDormManagementPage = () => {
                         ? `Are you sure you want to delete "${selectedBuilding.name}"? This will permanently delete all associated blocks, rooms, and beds.`
                         : ""
                 }
+            />
+            <ConfirmModal
+                open={statusModalOpen}
+                onClose={() => {
+                    setStatusModalOpen(false);
+                    setSelectedStatusBuilding(null);
+                }}
+                onConfirm={handleToggleBuildingStatus}
+                title={
+                    selectedStatusBuilding?.status === "active"
+                        ? "Mark Building as Maintenance"
+                        : "Restore Building"
+                }
+                message={
+                    selectedStatusBuilding?.status === "active"
+                        ? `Are you sure you want to mark "${selectedStatusBuilding?.name}" as under maintenance?`
+                        : `Are you sure you want to restore "${selectedStatusBuilding?.name}" to active status?`
+                }
+                confirmText={
+                    selectedStatusBuilding?.status === "active"
+                        ? "Mark Maintenance"
+                        : "Restore"
+                }
+                loading={updatingStatus}
             />
         </>
     );

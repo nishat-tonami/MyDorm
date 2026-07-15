@@ -217,6 +217,111 @@ export const updateBuilding = async (req, res) => {
   }
 };
 
+export const updateBuildingStatus = async (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body;
+
+  const allowed = ['active', 'maintenance'];
+
+  if (!allowed.includes(status)) {
+    return res.status(400).json({
+      message: 'Status must be active or maintenance'
+    });
+  }
+
+  try {
+    const [result] = await pool.query(
+      'UPDATE buildings SET status = ? WHERE id = ?',
+      [status, id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        message: 'Building not found'
+      });
+    }
+
+    res.json({
+      message: 'Building status updated successfully'
+    });
+  } catch (err) {
+    res.status(500).json({
+      message: 'Server error',
+      error: err.message
+    });
+  }
+};
+
+export const updateBlockStatus = async (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body;
+
+  const allowed = ['active', 'maintenance'];
+
+  if (!allowed.includes(status)) {
+    return res.status(400).json({
+      message: 'Status must be active or maintenance'
+    });
+  }
+
+  try {
+    const [result] = await pool.query(
+      'UPDATE blocks SET status = ? WHERE id = ?',
+      [status, id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        message: 'Block not found'
+      });
+    }
+
+    res.json({
+      message: 'Block status updated successfully'
+    });
+  } catch (err) {
+    res.status(500).json({
+      message: 'Server error',
+      error: err.message
+    });
+  }
+};
+
+export const updateRoomStatus = async (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body;
+
+  const allowed = ['active', 'maintenance'];
+
+  if (!allowed.includes(status)) {
+    return res.status(400).json({
+      message: 'Status must be active or maintenance'
+    });
+  }
+
+  try {
+    const [result] = await pool.query(
+      'UPDATE rooms SET status = ? WHERE id = ?',
+      [status, id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        message: 'Room not found'
+      });
+    }
+
+    res.json({
+      message: 'Room status updated successfully'
+    });
+  } catch (err) {
+    res.status(500).json({
+      message: 'Server error',
+      error: err.message
+    });
+  }
+};
+
 export const updateBedStatus = async (req, res) => {
   const { id } = req.params;
   const { status } = req.body;

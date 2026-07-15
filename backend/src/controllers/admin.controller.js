@@ -197,6 +197,7 @@ export const getApplications = async (req, res) => {
                 ON a.student_id = s.id
             JOIN users u
                 ON s.user_id = u.id
+            WHERE status != 'allocated'
         `;
 
         const params = [];
@@ -504,21 +505,24 @@ export const getDormHierarchy = async (req, res) => {
         const [rows] = await pool.query(`
             SELECT
                 b.id AS building_id,
-                b.name AS building_name,
-                b.description,
+b.name AS building_name,
+b.description,
+b.status AS building_status,
 
-                bl.id AS block_id,
-                bl.name AS block_name,
-                bl.block_prefix,
+bl.id AS block_id,
+bl.name AS block_name,
+bl.block_prefix,
+bl.status AS block_status,
 
-                r.id AS room_id,
-                r.room_number,
-                r.floor,
-                r.capacity,
+r.id AS room_id,
+r.room_number,
+r.floor,
+r.capacity,
+r.status AS room_status,
 
-                bd.id AS bed_id,
-                bd.bed_number,
-                bd.status
+bd.id AS bed_id,
+bd.bed_number,
+bd.status AS bed_status
 
             FROM buildings b
             LEFT JOIN blocks bl
@@ -548,6 +552,7 @@ export const getDormHierarchy = async (req, res) => {
                     id: row.building_id,
                     name: row.building_name,
                     description: row.description,
+                    status: row.building_status,
                     blocks: [],
                 };
 
@@ -565,6 +570,7 @@ export const getDormHierarchy = async (req, res) => {
                     id: row.block_id,
                     name: row.block_name,
                     block_prefix: row.block_prefix,
+                    status: row.block_status,
                     rooms: [],
                 };
 
@@ -583,6 +589,7 @@ export const getDormHierarchy = async (req, res) => {
                     room_number: row.room_number,
                     floor: row.floor,
                     capacity: row.capacity,
+                    status: row.room_status,
                     beds: [],
                 };
 
@@ -594,7 +601,7 @@ export const getDormHierarchy = async (req, res) => {
             room.beds.push({
                 id: row.bed_id,
                 bed_number: row.bed_number,
-                status: row.status,
+                status: row.bed_status,
             });
         }
 

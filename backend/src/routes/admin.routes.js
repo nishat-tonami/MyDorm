@@ -15,6 +15,8 @@ import {
     getBeds,
 } from '../controllers/admin.controller.js';
 
+import { getAllocations, vacateAllocation, getAllocationDetails} from "../controllers/allocation.controller.js";
+
 import {
     bulkCreateStudents,
     downloadStudentImportTemplate,
@@ -149,6 +151,27 @@ router.put(
 );
 
 router.get('/dorm', verifyToken, requireRole('admin'), getDormHierarchy);
+
+router.get(
+    "/allocations",
+    verifyToken,
+    requireRole('admin'),
+    getAllocations
+);
+
+router.get(
+    "/allocations/:id",
+    verifyToken,
+    requireRole("admin"),
+    getAllocationDetails
+);
+
+router.patch(
+    "/allocations/:id/vacate",
+    verifyToken,
+    requireRole("admin"),
+    vacateAllocation
+);
 
 router.get(
     "/beds",

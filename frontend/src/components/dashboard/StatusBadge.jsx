@@ -14,6 +14,7 @@ export default function StatusBadge({ status }) {
     // Allocations
     active: "bg-green-50 text-green-700",
     inactive: "bg-gray-50 text-gray-700",
+    maintenance: "bg-orange-50 text-orange-700",
 
     // Beds
     available: "bg-green-50 text-green-700",

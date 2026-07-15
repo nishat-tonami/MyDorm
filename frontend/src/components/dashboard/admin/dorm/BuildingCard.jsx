@@ -1,9 +1,12 @@
 import {
     ChevronDown,
     ChevronRight,
-    Pencil,
+    SquarePen,
+    Wrench,
     Trash2,
 } from "lucide-react";
+
+import StatusBadge from "../../StatusBadge";
 import { useState } from "react";
 import BlockCard from "./BlockCard";
 
@@ -11,6 +14,7 @@ const BuildingCard = ({
     building,
     onEdit,
     onDelete,
+    onToggleStatus,
 }) => {
     const [expanded, setExpanded] = useState(true);
 
@@ -19,8 +23,16 @@ const BuildingCard = ({
             <div className="flex items-start justify-between p-5">
                 <button
                     onClick={() => setExpanded(!expanded)}
-                    className="flex flex-1 items-center justify-between text-left"
+                    className="flex flex-1 items-start gap-3 text-left"
                 >
+                    <div className="pt-1">
+                        {expanded ? (
+                            <ChevronDown size={20} />
+                        ) : (
+                            <ChevronRight size={20} />
+                        )}
+                    </div>
+
                     <div>
                         <h3 className="text-lg font-semibold text-gray-900">
                             {building.name}
@@ -31,29 +43,40 @@ const BuildingCard = ({
                                 {building.description}
                             </p>
                         )}
-                    </div>
 
-                    {expanded ? (
-                        <ChevronDown size={20} />
-                    ) : (
-                        <ChevronRight size={20} />
-                    )}
+                        <div className="mt-3">
+                            <StatusBadge status={building.status} />
+                        </div>
+                    </div>
                 </button>
 
-                <div className="ml-4 flex items-center gap-2">
+                <div className="ml-6 flex items-center gap-2">
                     <button
                         type="button"
                         onClick={() => onEdit(building)}
                         className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-primary"
                         title="Edit Building"
                     >
-                        <Pencil size={18} />
+                        <SquarePen size={18} />
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => onToggleStatus(building)}
+                        className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-primary"
+                        title={
+                            building.status === "maintenance"
+                                ? "Mark Active"
+                                : "Mark Maintenance"
+                        }
+                    >
+                        <Wrench size={18} />
                     </button>
 
                     <button
                         type="button"
                         onClick={() => onDelete(building)}
-                        className="rounded-lg p-2 text-gray-500 transition hover:bg-red-50 hover:text-red-600"
+                        className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-red-600"
                         title="Delete Building"
                     >
                         <Trash2 size={18} />
