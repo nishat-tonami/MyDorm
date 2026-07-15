@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS buildings (
   id          INT AUTO_INCREMENT PRIMARY KEY,
   name        VARCHAR(100) NOT NULL,
   description TEXT,
+  status ENUM('active', 'maintenance') NOT NULL DEFAULT 'active',
   created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -60,6 +61,7 @@ CREATE TABLE IF NOT EXISTS blocks (
   name         VARCHAR(100) NOT NULL,
   block_prefix VARCHAR(5)  NOT NULL,
   created_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  status ENUM('active', 'maintenance') NOT NULL DEFAULT 'active',
   FOREIGN KEY (building_id) REFERENCES buildings(id) ON DELETE CASCADE
 );
 
@@ -69,6 +71,7 @@ CREATE TABLE IF NOT EXISTS rooms (
   room_number VARCHAR(20) NOT NULL,
   floor       INT         NOT NULL,
   capacity    INT         NOT NULL DEFAULT 4,
+  status ENUM('active', 'maintainance') NOT NULL DEFAULT 'active',
   FOREIGN KEY (block_id) REFERENCES blocks(id) ON DELETE CASCADE
 );
 

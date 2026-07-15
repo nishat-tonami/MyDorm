@@ -7,7 +7,6 @@ import {
 } from "../../utils/toast";
 import { adminApi } from "../../services/adminApi";
 
-import PageHeader from "../../components/dashboard/PageHeader";
 import LoadingState from "../../components/dashboard/LoadingState";
 import SectionBox from "../../components/dashboard/SectionBox";
 import BuildingSection from "../../components/dashboard/admin/allocations/BuildingSection";
@@ -144,15 +143,6 @@ const AdminAllocateBedPage = () => {
                 <ArrowLeft size={18} />
                 Go Back
             </button>
-
-            <PageHeader
-                title="Allocate Bed"
-                description={
-                    application
-                        ? `${application.student.name} • ${application.student.reg_number}`
-                        : "Loading..."
-                }
-            />
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <div className="lg:col-span-8">

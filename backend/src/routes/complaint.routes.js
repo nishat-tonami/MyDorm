@@ -4,6 +4,7 @@ import {
   getMyComplaints,
   getAllComplaints,
   updateComplaintStatus,
+  getComplaintDetails,
 } from '../controllers/complaint.controller.js';
 import { verifyToken, requireRole } from '../middleware/auth.js';
 
@@ -15,6 +16,12 @@ router.get('/mine', verifyToken, requireRole('student'), getMyComplaints);
 
 //  Admin 
 router.get('/',    verifyToken, requireRole('admin'), getAllComplaints);
-router.put('/:id', verifyToken, requireRole('admin'), updateComplaintStatus);
+router.get(
+  "/:id",
+  verifyToken,
+  requireRole('admin'),
+  getComplaintDetails
+);
+router.put('/:id/status', verifyToken, requireRole('admin'), updateComplaintStatus);
 
 export default router;

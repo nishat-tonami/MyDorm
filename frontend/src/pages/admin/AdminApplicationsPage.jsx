@@ -7,20 +7,16 @@ import { showSuccessToast, showErrorToast } from "../../utils/toast";
 import ApplicationsTable from "../../components/dashboard/admin/applications/ApplicationsTable";
 import DataToolbar from "../../components/dashboard/DataToolbar";
 import LoadingState from "../../components/dashboard/LoadingState";
-import PageHeader from "../../components/dashboard/PageHeader";
 import SearchInput from "../../components/dashboard/SearchInput";
 import StatusTabs from "../../components/dashboard/StatusTabs";
 import ViewApplicationModal from "../../components/dashboard/admin/applications/ViewApplicationModal";
 import ReviewApplicationModal from "../../components/dashboard/admin/applications/ReviewApplicationModal";
-
-
 
 const statusTabs = [
     { label: "All", value: "all" },
     { label: "Pending", value: "pending" },
     { label: "Approved", value: "approved" },
     { label: "Waitlisted", value: "waitlisted" },
-    { label: "Allocated", value: "allocated" },
     { label: "Rejected", value: "rejected" }
 ];
 
@@ -52,8 +48,6 @@ const AdminApplicationsPage = () => {
             setLoading(true);
             const response = await adminApi.getApplications();
             setApplications(response.data);
-        } catch (err) {
-            console.error(err);
         } finally {
             setLoading(false);
         }
@@ -67,8 +61,7 @@ const AdminApplicationsPage = () => {
         try {
             const response = await adminApi.getApplicationDetails(application.id);
             setViewApplication(response.data);
-        } catch (err) {
-            console.error(err);
+        } catch {
             setViewModalOpen(false);
         } finally {
             setViewLoading(false);
@@ -79,10 +72,7 @@ const AdminApplicationsPage = () => {
         try {
             setReviewLoading(true);
 
-            const res = await adminApi.reviewApplication(
-                reviewApplication.id,
-                data
-            );
+            const res = await adminApi.reviewApplication(reviewApplication.id, data);
 
             showSuccessToast(res.data.message);
 
@@ -95,19 +85,38 @@ const AdminApplicationsPage = () => {
             } else {
                 setReviewApplication(null);
             }
+
         } catch (err) {
-            console.error(err);
 
             showErrorToast(
                 err.response?.data?.message || "Failed to review application"
             );
+
         } finally {
             setReviewLoading(false);
         }
     };
 
+    const handlePromote = async (application) => {
+        try {
+            const res = await adminApi.promoteApplication(application.id);
+
+            showSuccessToast(res.data.message);
+
+            await fetchApplications();
+
+        } catch (err) {
+            showErrorToast(
+                err.response?.data?.message ||
+                "Failed to promote application"
+            );
+        }
+    };
+
     const filteredApplications = useMemo(() => {
+
         return applications.filter((application) => {
+
             const matchesStatus =
                 selectedStatus === "all" ||
                 application.status === selectedStatus;
@@ -120,19 +129,15 @@ const AdminApplicationsPage = () => {
                 application.reg_number.toLowerCase().includes(keyword);
 
             return matchesStatus && matchesSearch;
+
         });
+
     }, [applications, selectedStatus, search]);
 
-    if (loading) {
-        return <LoadingState />;
-    }
+    if (loading) return <LoadingState />;
 
     return (
-        <div className="space-y-6">
-            <PageHeader
-                title="Applications"
-                description="Review, approve, reject, waitlist, and allocate student applications."
-            />
+        <div className="space-y-8">
 
             <DataToolbar
                 left={
@@ -161,7 +166,7 @@ const AdminApplicationsPage = () => {
                 onAllocate={(application) =>
                     navigate(`/admin/applications/${application.id}/allocate`)
                 }
-                onPromote={(application) => console.log("Promote", application)}
+                onPromote={handlePromote}
             />
 
             <ViewApplicationModal
@@ -184,6 +189,7 @@ const AdminApplicationsPage = () => {
                 onSubmit={handleReviewSubmit}
                 loading={reviewLoading}
             />
+
         </div>
     );
 };

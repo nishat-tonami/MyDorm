@@ -54,65 +54,199 @@ export const getMyComplaints = async (req, res) => {
 // Admin will view all complaints
 export const getAllComplaints = async (req, res) => {
   try {
-    const [rows] = await pool.query(
-      `SELECT c.id, c.subject, c.description, c.status,
-              c.created_at, c.updated_at,
-              s.reg_number, u.name AS student_name
-       FROM complaints c
-       JOIN students s ON c.student_id = s.id
-       JOIN users u    ON s.user_id    = u.id
-       ORDER BY c.created_at DESC`
-    );
-    res.json(rows);
+
+    const [complaints] = await pool.query(`
+            SELECT
+                c.id,
+                c.subject,
+                c.description,
+                c.status,
+                c.created_at,
+                c.updated_at,
+
+                s.reg_number,
+                s.department,
+                s.session,
+
+                u.name AS student_name
+
+            FROM complaints c
+
+            JOIN students s
+                ON c.student_id = s.id
+
+            JOIN users u
+                ON s.user_id = u.id
+
+            ORDER BY c.created_at DESC
+        `);
+
+    const stats = {
+      total: complaints.length,
+      pending: complaints.filter(c => c.status === "pending").length,
+      in_progress: complaints.filter(c => c.status === "in_progress").length,
+      resolved: complaints.filter(c => c.status === "resolved").length,
+      rejected: complaints.filter(c => c.status === "rejected").length,
+    };
+
+    res.json({
+      complaints,
+      stats,
+    });
+
   } catch (err) {
-    res.status(500).json({ message: 'Server error', error: err.message });
+
+    res.status(500).json({
+      message: "Server error",
+      error: err.message,
+    });
+
   }
 };
 
-
 export const updateComplaintStatus = async (req, res) => {
+
   const { id } = req.params;
   const { status } = req.body;
-  const allowed = ['pending', 'in_progress', 'resolved'];
 
-  if (!allowed.includes(status))
-    return res.status(400).json({ message: 'Status must be pending, in_progress or resolved' });
+  const allowed = [
+    "pending",
+    "in_progress",
+    "resolved",
+    "rejected"
+  ];
+
+  if (!allowed.includes(status)) {
+    return res.status(400).json({
+      message: "Invalid complaint status."
+    });
+  }
 
   try {
 
-    const [complaintRows] = await pool.query(
-      `SELECT c.id, c.subject, u.email, u.name
-       FROM complaints c
-       JOIN students s ON c.student_id = s.id
-       JOIN users u    ON s.user_id    = u.id
-       WHERE c.id = ?`,
+    const [rows] = await pool.query(
+      `
+            SELECT
+                c.id,
+                c.subject,
+                u.email,
+                u.name
+
+            FROM complaints c
+
+            JOIN students s
+                ON c.student_id = s.id
+
+            JOIN users u
+                ON s.user_id = u.id
+
+            WHERE c.id = ?
+            `,
       [id]
     );
-    if (complaintRows.length === 0)
-      return res.status(404).json({ message: 'Complaint not found' });
 
-    const complaint = complaintRows[0];
-
-    const [result] = await pool.query(
-      'UPDATE complaints SET status = ? WHERE id = ?',
-      [status, id]
-    );
-    if (result.affectedRows === 0)
-      return res.status(404).json({ message: 'Complaint not found' });
-
-    // Email only when meaningfully updated (in_progress or resolved)
-    try {
-      await sendMail(
-        complaint.email,
-        'Complaint Status Update',
-        `Dear ${complaint.name},\n\nYour complaint "${complaint.subject}" status has been updated to: ${status}.\n\nRegards,\nMyDorm Administration`
-      );
-    } catch (mailErr) {
-      console.error('Complaint status email failed:', mailErr.message);
+    if (!rows.length) {
+      return res.status(404).json({
+        message: "Complaint not found."
+      });
     }
 
-    res.json({ message: 'Complaint status updated' });
+    const complaint = rows[0];
+
+    await pool.query(
+      `
+            UPDATE complaints
+            SET
+                status = ?,
+                updated_at = NOW()
+            WHERE id = ?
+            `,
+      [status, id]
+    );
+
+    try {
+
+      await sendMail(
+        complaint.email,
+        "Complaint Status Updated",
+        `Dear ${complaint.name},
+
+Your complaint "${complaint.subject}" has been updated.
+
+Current Status:
+${status}
+
+Regards,
+MyDorm Administration`
+      );
+
+    } catch (mailErr) {
+      console.error(mailErr.message);
+    }
+
+    res.json({
+      message: "Complaint status updated successfully."
+    });
+
   } catch (err) {
-    res.status(500).json({ message: 'Server error', error: err.message });
+
+    res.status(500).json({
+      message: "Server error",
+      error: err.message
+    });
+
   }
+
+};
+export const getComplaintDetails = async (req, res) => {
+
+  try {
+
+    const [rows] = await pool.query(
+
+      `
+            SELECT
+
+                c.*,
+
+                s.reg_number,
+                s.department,
+                s.session,
+
+                u.name AS student_name
+
+            FROM complaints c
+
+            JOIN students s
+                ON c.student_id = s.id
+
+            JOIN users u
+                ON s.user_id = u.id
+
+            WHERE c.id = ?
+            `,
+
+      [req.params.id]
+
+    );
+
+    if (!rows.length) {
+
+      return res.status(404).json({
+        message: "Complaint not found",
+      });
+
+    }
+
+    res.json(rows[0]);
+
+  } catch (err) {
+
+    res.status(500).json({
+      message: "Server error",
+      error: err.message,
+    });
+
+  }
+
 };
