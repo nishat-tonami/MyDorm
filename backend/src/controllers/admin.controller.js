@@ -197,14 +197,14 @@ export const getApplications = async (req, res) => {
                 ON a.student_id = s.id
             JOIN users u
                 ON s.user_id = u.id
-            WHERE status != 'allocated'
+            WHERE a.status != 'allocated'
         `;
 
         const params = [];
 
         if (statusList.length > 0) {
-            query += ` WHERE a.status IN (?)`;
-            params.push(statusList);
+           query += ` AND a.status IN (?)`;
+           params.push(statusList);
         }
 
         query += ` ORDER BY a.applied_at ${sortDirection}`;

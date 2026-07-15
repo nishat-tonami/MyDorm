@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS rooms (
   room_number VARCHAR(20) NOT NULL,
   floor       INT         NOT NULL,
   capacity    INT         NOT NULL DEFAULT 4,
-  status ENUM('active', 'maintainance') NOT NULL DEFAULT 'active',
+  status ENUM('active', 'maintenance') NOT NULL DEFAULT 'active',
   FOREIGN KEY (block_id) REFERENCES blocks(id) ON DELETE CASCADE
 );
 
@@ -150,7 +150,7 @@ CREATE TABLE IF NOT EXISTS complaints (
   student_id  INT          NOT NULL,
   subject     VARCHAR(255) NOT NULL,
   description TEXT         NOT NULL,
-  status      ENUM('pending', 'in_progress', 'resolved') NOT NULL DEFAULT 'pending',
+  status      ENUM('pending', 'in_progress', 'resolved','rejected') NOT NULL DEFAULT 'pending',
   created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE

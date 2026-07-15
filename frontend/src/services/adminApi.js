@@ -32,25 +32,54 @@ export const adminApi = {
     // Dorm Management
     // =========================
     getDormHierarchy: () =>
-        axiosInstance.get("/admin/dorm"),
+    axiosInstance.get("/admin/dorm"),
 
-    addBuilding: (payload) =>
-        axiosInstance.post("/admin/buildings", payload),
+addBuilding: (payload) =>
+    axiosInstance.post("/admin/buildings", payload),
 
-    updateBuilding: (id, data) =>
-        axiosInstance.patch(`/admin/buildings/${id}`, data),
+updateBuilding: (id, data) =>
+    axiosInstance.patch(
+        `/admin/buildings/${id}`,
+        data
+    ),
 
-    deleteBuilding: (id) =>
-        axiosInstance.delete(`/admin/buildings/${id}`),
+deleteBuilding: (id) =>
+    axiosInstance.delete(
+        `/admin/buildings/${id}`
+    ),
+
+updateBuildingStatus: (id, status) =>
+    axiosInstance.patch(
+        `/admin/buildings/${id}/status`,
+        { status }
+    ),
+
+updateBlockStatus: (id, status) =>
+    axiosInstance.patch(
+        `/admin/blocks/${id}/status`,
+        { status }
+    ),
+
+updateRoomStatus: (id, status) =>
+    axiosInstance.patch(
+        `/admin/rooms/${id}/status`,
+        { status }
+    ),
 
     // =========================
     // Beds
     // =========================
     getBeds: () =>
-        axiosInstance.get("/admin/beds"),
+    axiosInstance.get("/admin/beds"),
 
-    getAvailableBeds: () =>
-        axiosInstance.get("/admin/beds/available"),
+getAvailableBeds: () =>
+    axiosInstance.get("/admin/beds/available"),
+
+updateBedStatus: (id, status) =>
+    axiosInstance.put(
+        `/admin/beds/${id}/status`,
+        { status }
+    ),
 
     // =========================
     // Allocations
@@ -76,7 +105,10 @@ export const adminApi = {
         axiosInstance.get(`/admin/complaints/${id}`),
 
     updateComplaintStatus: (id, data) =>
-        axiosInstance.put(`/admin/complaints/${id}`, data),
+    axiosInstance.put(
+        `/admin/complaints/${id}/status`,
+        data
+    ),
 
     // =========================
     // Students
