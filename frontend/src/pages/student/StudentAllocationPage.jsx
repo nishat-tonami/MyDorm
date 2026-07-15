@@ -11,8 +11,8 @@ export default function StudentAllocationPage() {
 
   return (
     <SectionBox
-      title="My Allocation"
-      subtitle="View your current building, block, room, and bed details."
+      title="Current Bed Assignment"
+      subtitle="See where you are currently assigned within the dormitory."
     >
       {allocation ? (
         <div className="grid grid-cols-3 gap-4">

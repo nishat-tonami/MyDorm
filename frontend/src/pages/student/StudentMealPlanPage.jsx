@@ -121,8 +121,8 @@ export default function StudentMealPlanPage() {
 
   return (
     <SectionBox
-      title="Meal Plan"
-      subtitle="Check today’s menu and upcoming meals."
+      title="Weekly Menu"
+      subtitle="View the meals scheduled for each day of the week."
     >
       <div className="mb-7">
         <p className="text-sm text-[#888] mb-1">

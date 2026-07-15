@@ -17,8 +17,8 @@ export default function AdminNoticesPage() {
     return (
         <div className="space-y-6">
             <PageHeader
-                title="Notices"
-                description="Create, edit, publish, and manage official dormitory notices."
+                title="Notice Management"
+                description="Announce updates and maintain important dormitory announcements."
                 actions={
                     <button
                         type="button"

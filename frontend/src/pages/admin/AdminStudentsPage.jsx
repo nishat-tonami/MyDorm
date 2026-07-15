@@ -34,7 +34,7 @@ export default function AdminStudentsPage() {
         <div className="space-y-6">
             <PageHeader
                 title="Student Management"
-                description="View all student accounts, enroll one student, or import multiple students from Excel."
+                description="Search student records and access individual or bulk enrollment tools."
             />
 
             <StatusTabs
