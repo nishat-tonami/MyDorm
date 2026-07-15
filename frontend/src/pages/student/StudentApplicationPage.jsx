@@ -161,7 +161,7 @@ export default function StudentApplicationPage() {
   return (
     <div className="space-y-6">
       <SectionBox
-        title="My Application"
+        title="Application "
         subtitle="Apply for a dorm seat and track your current application status."
       >
         {application ? (

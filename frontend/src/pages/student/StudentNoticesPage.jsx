@@ -11,8 +11,8 @@ export default function StudentNoticesPage() {
 
   return (
     <SectionBox
-      title="Notices"
-      subtitle="Read official dorm updates from administration."
+      title="Latest Announcements"
+      subtitle="Stay informed about important dormitory updates."
     >
       {notices.length > 0 ? (
         <div className="space-y-4">
