@@ -46,7 +46,7 @@ const BuildingModal = ({
 
         const nextErrors = {};
 
-        if (!form.name.trim()) {
+        if (!form.name?.trim()) {
             nextErrors.name = "Building name is required.";
         }
 
@@ -98,7 +98,7 @@ const BuildingModal = ({
                 <BuildingForm
                     form={form}
                     errors={errors}
-                    onChange={setForm}
+                    onChange={handleChange}
                     mode={mode}
                 />
 
