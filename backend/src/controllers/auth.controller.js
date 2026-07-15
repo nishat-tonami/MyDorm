@@ -57,8 +57,19 @@ export const login = async (req, res) => {
             maxAge: 7 * 24 * 60 * 60 * 1000
         });
 
-        res.json({ accessToken, user: { id: user.id, name: user.name, role: user.role, email: user.email, is_default_password: user.is_default_password } });
-
+        return res.json({accessToken,user: {
+        id: user.id,
+        login_id: user.login_id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        is_default_password: Boolean(
+            user.is_default_password
+        ),
+        is_active: Boolean(user.is_active),
+        created_at: user.created_at
+    }
+});
 
     } catch (err) {
         res.status(500).json({ message: 'Server error', error: err.message });
@@ -159,7 +170,7 @@ export const refresh = async (req, res) => {
         );
 
         const [userRows] = await pool.query(
-            `SELECT id, name, role, is_active
+            `SELECT id, login_id, name, email , role, is_default_password, is_active , created_at
              FROM users
              WHERE id = ?`,
             [tokenRow.user_id]
@@ -192,8 +203,17 @@ export const refresh = async (req, res) => {
             accessToken,
             user: {
                 id: userRows[0].id,
+                login_id: userRows[0].login_id,
                 name: userRows[0].name,
-                role: userRows[0].role
+                email: userRows[0].email,
+                role: userRows[0].role,
+                is_default_password: Boolean(
+                userRows[0].is_default_password
+            ),
+                is_active: Boolean(
+               userRows[0].is_active
+            ),  
+                created_at: userRows[0].created_at
             }
         });
 
