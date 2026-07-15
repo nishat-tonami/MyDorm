@@ -28,7 +28,7 @@ const AdminDormManagementPage = () => {
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [selectedBuilding, setSelectedBuilding] = useState(null);
     const [deletingBuilding, setDeletingBuilding] = useState(false);
-    
+
     const closeDeleteModal = () => {
         setDeleteModalOpen(false);
         setSelectedBuilding(null);
@@ -49,41 +49,41 @@ const AdminDormManagementPage = () => {
     };
 
     const handleToggleBuildingStatus = async () => {
-    if (!selectedStatusBuilding) return;
+        if (!selectedStatusBuilding) return;
 
-    const newStatus =
-        selectedStatusBuilding.status === "active"
-            ? "maintenance"
-            : "active";
+        const newStatus =
+            selectedStatusBuilding.status === "active"
+                ? "maintenance"
+                : "active";
 
-    try {
-        setUpdatingStatus(true);
+        try {
+            setUpdatingStatus(true);
 
-        await adminApi.updateBuildingStatus(
-            selectedStatusBuilding.id,
-            newStatus
-        );
+            await adminApi.updateBuildingStatus(
+                selectedStatusBuilding.id,
+                newStatus
+            );
 
-        await fetchDormHierarchy();
+            await fetchDormHierarchy();
 
-        showSuccessToast(
-            `Building marked as ${newStatus}.`
-        );
+            showSuccessToast(
+                `Building marked as ${newStatus}.`
+            );
 
-        setStatusModalOpen(false);
-        setSelectedStatusBuilding(null);
-    } catch (err) {
-        console.error(err);
+            setStatusModalOpen(false);
+            setSelectedStatusBuilding(null);
+        } catch (err) {
+            console.error(err);
 
-        showErrorToast(
-            err.response?.data?.message ||
-            "Failed to update building status."
-        );
-    } finally {
-        setUpdatingStatus(false);
-    }
-};
- 
+            showErrorToast(
+                err.response?.data?.message ||
+                "Failed to update building status."
+            );
+        } finally {
+            setUpdatingStatus(false);
+        }
+    };
+
     const handleCreateBuilding = async (form) => {
         try {
             setCreatingBuilding(true);
@@ -135,7 +135,7 @@ const AdminDormManagementPage = () => {
             setCreatingBuilding(false);
         }
     };
-    
+
     const handleDeleteBuilding = async () => {
         if (!selectedBuilding) return;
 
@@ -172,7 +172,23 @@ const AdminDormManagementPage = () => {
     return (
         <>
             <div className="mt-8">
-                <SectionBox>
+                <SectionBox
+                    title="Buildings"
+                    subtitle="Manage buildings, blocks, rooms, and beds."
+                    actions={
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setEditingBuilding(null);
+                                setShowBuildingModal(true);
+                            }}
+                            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90"
+                        >
+                            <Plus size={18} />
+                            Add Building
+                        </button>
+                    }
+                >
                     <div className="space-y-6">
                         {dorm.map((building) => (
                             <BuildingCard
