@@ -1,4 +1,4 @@
-import Modal from "./Modal";
+import Modal from "./Modal.jsx"
 
 const ConfirmModal = ({
     open,
@@ -10,13 +10,17 @@ const ConfirmModal = ({
     cancelText = "Cancel",
     loading = false,
     danger = false,
+    zIndex = "z-50",
 }) => {
     return (
         <Modal
             open={open}
-            onClose={loading ? () => { } : onClose}
+            onClose={
+                loading ? () => {} : onClose
+            }
             title={title}
             maxWidth="max-w-lg"
+            zIndex={zIndex}
         >
             <div className="space-y-6">
                 <p className="text-sm leading-6 text-gray-600">
@@ -37,17 +41,20 @@ const ConfirmModal = ({
                         type="button"
                         onClick={onConfirm}
                         disabled={loading}
-                        className={`rounded-xl px-5 py-2.5 font-medium text-white transition disabled:cursor-not-allowed disabled:opacity-60 ${danger
+                        className={`rounded-xl px-5 py-2.5 font-medium text-white transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                            danger
                                 ? "bg-red-600 hover:bg-red-700"
-                                : "bg-primary hover:opacity-90"
-                            }`}
+                                : "bg-primary hover:bg-primary-hover"
+                        }`}
                     >
-                        {loading ? "Please wait..." : confirmText}
+                        {loading
+                            ? "Please wait..."
+                            : confirmText}
                     </button>
                 </div>
             </div>
         </Modal>
-    );
-};
+    )
+}
 
-export default ConfirmModal;
+export default ConfirmModal

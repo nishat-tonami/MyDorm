@@ -3,7 +3,7 @@ import pool from '../config/db.js';
 export const addBuilding = async (req, res) => {
   const { name, description, num_floors, rooms_per_block_per_floor, beds_per_room } = req.body;
 
-  if(!name || !num_floors || !rooms_per_block_per_floor || !beds_per_room)
+  if (!name || !num_floors || !rooms_per_block_per_floor || !beds_per_room)
     return res.status(400).json({
       message: 'name, num_floors, rooms_per_block_per_floor and beds_per_room are required'
     });
@@ -173,7 +173,7 @@ export const updateBuilding = async (req, res) => {
   }
 
   try {
-   
+
     const [existing] = await pool.query(
       `SELECT id
        FROM buildings
@@ -217,130 +217,564 @@ export const updateBuilding = async (req, res) => {
   }
 };
 
-export const updateBuildingStatus = async (req, res) => {
-  const { id } = req.params;
-  const { status } = req.body;
+const VALID_STRUCTURE_STATUSES = [
+  'active',
+  'maintenance',
+]
 
-  const allowed = ['active', 'maintenance'];
+const VALID_MANUAL_BED_STATUSES = [
+  'available',
+  'maintenance',
+]
 
-  if (!allowed.includes(status)) {
+export const updateBuildingStatus = async (
+  req,
+  res
+) => {
+  const { id } = req.params
+  const { status } = req.body
+
+  if (
+    !VALID_STRUCTURE_STATUSES.includes(
+      status
+    )
+  ) {
     return res.status(400).json({
-      message: 'Status must be active or maintenance'
-    });
+      message:
+        'Status must be active or maintenance',
+    })
   }
 
-  try {
-    const [result] = await pool.query(
-      'UPDATE buildings SET status = ? WHERE id = ?',
-      [status, id]
-    );
+  const conn = await pool.getConnection()
 
-    if (result.affectedRows === 0) {
+  try {
+    await conn.beginTransaction()
+
+    const [buildings] = await conn.query(
+      `
+      SELECT id
+      FROM buildings
+      WHERE id = ?
+      FOR UPDATE
+      `,
+      [id]
+    )
+
+    if (buildings.length === 0) {
+      await conn.rollback()
+
       return res.status(404).json({
-        message: 'Building not found'
-      });
+        message: 'Building not found',
+      })
     }
 
-    res.json({
-      message: 'Building status updated successfully'
-    });
-  } catch (err) {
-    res.status(500).json({
-      message: 'Server error',
-      error: err.message
-    });
-  }
-};
+    if (status === 'maintenance') {
+      const [[occupiedResult]] =
+        await conn.query(
+          `
+          SELECT COUNT(*) AS count
+          FROM beds bd
+          JOIN rooms r
+            ON bd.room_id = r.id
+          JOIN blocks bl
+            ON r.block_id = bl.id
+          WHERE bl.building_id = ?
+            AND bd.status = 'occupied'
+          `,
+          [id]
+        )
 
-export const updateBlockStatus = async (req, res) => {
-  const { id } = req.params;
-  const { status } = req.body;
+      if (
+        Number(occupiedResult.count) > 0
+      ) {
+        await conn.rollback()
 
-  const allowed = ['active', 'maintenance'];
-
-  if (!allowed.includes(status)) {
-    return res.status(400).json({
-      message: 'Status must be active or maintenance'
-    });
-  }
-
-  try {
-    const [result] = await pool.query(
-      'UPDATE blocks SET status = ? WHERE id = ?',
-      [status, id]
-    );
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({
-        message: 'Block not found'
-      });
+        return res.status(409).json({
+          message:
+            `Cannot mark this building as maintenance because ` +
+            `${occupiedResult.count} bed(s) are occupied. ` +
+            `Vacate or reassign those students first.`,
+        })
+      }
     }
 
-    res.json({
-      message: 'Block status updated successfully'
-    });
-  } catch (err) {
-    res.status(500).json({
-      message: 'Server error',
-      error: err.message
-    });
-  }
-};
-
-export const updateRoomStatus = async (req, res) => {
-  const { id } = req.params;
-  const { status } = req.body;
-
-  const allowed = ['active', 'maintenance'];
-
-  if (!allowed.includes(status)) {
-    return res.status(400).json({
-      message: 'Status must be active or maintenance'
-    });
-  }
-
-  try {
-    const [result] = await pool.query(
-      'UPDATE rooms SET status = ? WHERE id = ?',
+    await conn.query(
+      `
+      UPDATE buildings
+      SET status = ?
+      WHERE id = ?
+      `,
       [status, id]
-    );
+    )
 
-    if (result.affectedRows === 0) {
-      return res.status(404).json({
-        message: 'Room not found'
-      });
+    await conn.query(
+      `
+      UPDATE blocks
+      SET status = ?
+      WHERE building_id = ?
+      `,
+      [status, id]
+    )
+
+    await conn.query(
+      `
+      UPDATE rooms r
+      JOIN blocks bl
+        ON r.block_id = bl.id
+      SET r.status = ?
+      WHERE bl.building_id = ?
+      `,
+      [status, id]
+    )
+
+    if (status === 'maintenance') {
+      await conn.query(
+        `
+        UPDATE beds bd
+        JOIN rooms r
+          ON bd.room_id = r.id
+        JOIN blocks bl
+          ON r.block_id = bl.id
+        SET bd.status = 'maintenance'
+        WHERE bl.building_id = ?
+          AND bd.status <> 'occupied'
+        `,
+        [id]
+      )
+    } else {
+      await conn.query(
+        `
+        UPDATE beds bd
+        JOIN rooms r
+          ON bd.room_id = r.id
+        JOIN blocks bl
+          ON r.block_id = bl.id
+        SET bd.status = 'available'
+        WHERE bl.building_id = ?
+          AND bd.status = 'maintenance'
+        `,
+        [id]
+      )
     }
 
-    res.json({
-      message: 'Room status updated successfully'
-    });
-  } catch (err) {
-    res.status(500).json({
+    await conn.commit()
+
+    return res.json({
+      message:
+        status === 'maintenance'
+          ? 'Building and all descendant blocks, rooms, and beds marked as maintenance'
+          : 'Building and all descendant blocks, rooms, and beds restored',
+    })
+  } catch (error) {
+    await conn.rollback()
+
+    console.error(
+      'Update building status error:',
+      error
+    )
+
+    return res.status(500).json({
       message: 'Server error',
-      error: err.message
-    });
+      error: error.message,
+    })
+  } finally {
+    conn.release()
   }
-};
+}
 
-export const updateBedStatus = async (req, res) => {
-  const { id } = req.params;
-  const { status } = req.body;
-  const allowed = ['available', 'occupied', 'maintenance'];
+export const updateBlockStatus = async (
+  req,
+  res
+) => {
+  const { id } = req.params
+  const { status } = req.body
 
-  if (!allowed.includes(status))
+  if (
+    !VALID_STRUCTURE_STATUSES.includes(
+      status
+    )
+  ) {
     return res.status(400).json({
-      message: 'Status must be available, occupied, or maintenance'
-    });
+      message:
+        'Status must be active or maintenance',
+    })
+  }
+
+  const conn = await pool.getConnection()
 
   try {
-    const [result] = await pool.query(
-      'UPDATE beds SET status = ? WHERE id = ?',
+    await conn.beginTransaction()
+
+    const [blocks] = await conn.query(
+      `
+      SELECT
+        bl.id,
+        b.status AS building_status
+      FROM blocks bl
+      JOIN buildings b
+        ON bl.building_id = b.id
+      WHERE bl.id = ?
+      FOR UPDATE
+      `,
+      [id]
+    )
+
+    if (blocks.length === 0) {
+      await conn.rollback()
+
+      return res.status(404).json({
+        message: 'Block not found',
+      })
+    }
+
+    const block = blocks[0]
+
+    if (
+      status === 'active' &&
+      block.building_status ===
+      'maintenance'
+    ) {
+      await conn.rollback()
+
+      return res.status(409).json({
+        message:
+          'This block cannot be restored while its building is under maintenance.',
+      })
+    }
+
+    if (status === 'maintenance') {
+      const [[occupiedResult]] =
+        await conn.query(
+          `
+          SELECT COUNT(*) AS count
+          FROM beds bd
+          JOIN rooms r
+            ON bd.room_id = r.id
+          WHERE r.block_id = ?
+            AND bd.status = 'occupied'
+          `,
+          [id]
+        )
+
+      if (
+        Number(occupiedResult.count) > 0
+      ) {
+        await conn.rollback()
+
+        return res.status(409).json({
+          message:
+            `Cannot mark this block as maintenance because ` +
+            `${occupiedResult.count} bed(s) are occupied. ` +
+            `Vacate or reassign those students first.`,
+        })
+      }
+    }
+
+    await conn.query(
+      `
+      UPDATE blocks
+      SET status = ?
+      WHERE id = ?
+      `,
       [status, id]
-    );
-    if (result.affectedRows === 0)
-      return res.status(404).json({ message: 'Bed not found' });
-    res.json({ message: 'Bed status updated' });
-  } catch (err) {
-    res.status(500).json({ message: 'Server error', error: err.message });
+    )
+
+    await conn.query(
+      `
+      UPDATE rooms
+      SET status = ?
+      WHERE block_id = ?
+      `,
+      [status, id]
+    )
+
+    if (status === 'maintenance') {
+      await conn.query(
+        `
+        UPDATE beds bd
+        JOIN rooms r
+          ON bd.room_id = r.id
+        SET bd.status = 'maintenance'
+        WHERE r.block_id = ?
+          AND bd.status <> 'occupied'
+        `,
+        [id]
+      )
+    } else {
+      await conn.query(
+        `
+        UPDATE beds bd
+        JOIN rooms r
+          ON bd.room_id = r.id
+        SET bd.status = 'available'
+        WHERE r.block_id = ?
+          AND bd.status = 'maintenance'
+        `,
+        [id]
+      )
+    }
+
+    await conn.commit()
+
+    return res.json({
+      message:
+        status === 'maintenance'
+          ? 'Block and all descendant rooms and beds marked as maintenance'
+          : 'Block and all descendant rooms and beds restored',
+    })
+  } catch (error) {
+    await conn.rollback()
+
+    console.error(
+      'Update block status error:',
+      error
+    )
+
+    return res.status(500).json({
+      message: 'Server error',
+      error: error.message,
+    })
+  } finally {
+    conn.release()
   }
-};
+}
+
+export const updateRoomStatus = async (
+  req,
+  res
+) => {
+  const { id } = req.params
+  const { status } = req.body
+
+  if (
+    !VALID_STRUCTURE_STATUSES.includes(
+      status
+    )
+  ) {
+    return res.status(400).json({
+      message:
+        'Status must be active or maintenance',
+    })
+  }
+
+  const conn = await pool.getConnection()
+
+  try {
+    await conn.beginTransaction()
+
+    const [rooms] = await conn.query(
+      `
+      SELECT
+        r.id,
+        bl.status AS block_status,
+        b.status AS building_status
+      FROM rooms r
+      JOIN blocks bl
+        ON r.block_id = bl.id
+      JOIN buildings b
+        ON bl.building_id = b.id
+      WHERE r.id = ?
+      FOR UPDATE
+      `,
+      [id]
+    )
+
+    if (rooms.length === 0) {
+      await conn.rollback()
+
+      return res.status(404).json({
+        message: 'Room not found',
+      })
+    }
+
+    const room = rooms[0]
+
+    if (
+      status === 'active' &&
+      (room.block_status ===
+        'maintenance' ||
+        room.building_status ===
+        'maintenance')
+    ) {
+      await conn.rollback()
+
+      return res.status(409).json({
+        message:
+          'This room cannot be restored while its block or building is under maintenance.',
+      })
+    }
+
+    if (status === 'maintenance') {
+      const [[occupiedResult]] =
+        await conn.query(
+          `
+          SELECT COUNT(*) AS count
+          FROM beds
+          WHERE room_id = ?
+            AND status = 'occupied'
+          `,
+          [id]
+        )
+
+      if (
+        Number(occupiedResult.count) > 0
+      ) {
+        await conn.rollback()
+
+        return res.status(409).json({
+          message:
+            `Cannot mark this room as maintenance because ` +
+            `${occupiedResult.count} bed(s) are occupied. ` +
+            `Vacate or reassign those students first.`,
+        })
+      }
+    }
+
+    await conn.query(
+      `
+      UPDATE rooms
+      SET status = ?
+      WHERE id = ?
+      `,
+      [status, id]
+    )
+
+    if (status === 'maintenance') {
+      await conn.query(
+        `
+        UPDATE beds
+        SET status = 'maintenance'
+        WHERE room_id = ?
+          AND status <> 'occupied'
+        `,
+        [id]
+      )
+    } else {
+      await conn.query(
+        `
+        UPDATE beds
+        SET status = 'available'
+        WHERE room_id = ?
+          AND status = 'maintenance'
+        `,
+        [id]
+      )
+    }
+
+    await conn.commit()
+
+    return res.json({
+      message:
+        status === 'maintenance'
+          ? 'Room and all beds marked as maintenance'
+          : 'Room and all beds restored',
+    })
+  } catch (error) {
+    await conn.rollback()
+
+    console.error(
+      'Update room status error:',
+      error
+    )
+
+    return res.status(500).json({
+      message: 'Server error',
+      error: error.message,
+    })
+  } finally {
+    conn.release()
+  }
+}
+
+export const updateBedStatus = async (
+  req,
+  res
+) => {
+  const { id } = req.params
+  const { status } = req.body
+
+  if (
+    !VALID_MANUAL_BED_STATUSES.includes(
+      status
+    )
+  ) {
+    return res.status(400).json({
+      message:
+        'Bed status must be available or maintenance',
+    })
+  }
+
+  try {
+    const [beds] = await pool.query(
+      `
+      SELECT
+        bd.id,
+        bd.status AS bed_status,
+        r.status AS room_status,
+        bl.status AS block_status,
+        b.status AS building_status
+      FROM beds bd
+      JOIN rooms r
+        ON bd.room_id = r.id
+      JOIN blocks bl
+        ON r.block_id = bl.id
+      JOIN buildings b
+        ON bl.building_id = b.id
+      WHERE bd.id = ?
+      `,
+      [id]
+    )
+
+    if (beds.length === 0) {
+      return res.status(404).json({
+        message: 'Bed not found',
+      })
+    }
+
+    const bed = beds[0]
+
+    if (
+      bed.building_status ===
+      'maintenance' ||
+      bed.block_status ===
+      'maintenance' ||
+      bed.room_status === 'maintenance'
+    ) {
+      return res.status(409).json({
+        message:
+          'This bed cannot be changed individually while its room, block, or building is under maintenance.',
+      })
+    }
+
+    if (bed.bed_status === 'occupied') {
+      return res.status(409).json({
+        message:
+          'Occupied beds must be vacated before their status can be changed.',
+      })
+    }
+
+    await pool.query(
+      `
+      UPDATE beds
+      SET status = ?
+      WHERE id = ?
+      `,
+      [status, id]
+    )
+
+    return res.json({
+      message:
+        'Bed status updated successfully',
+    })
+  } catch (error) {
+    console.error(
+      'Update bed status error:',
+      error
+    )
+
+    return res.status(500).json({
+      message: 'Server error',
+      error: error.message,
+    })
+  }
+}
