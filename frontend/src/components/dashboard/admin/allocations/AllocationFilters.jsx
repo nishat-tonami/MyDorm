@@ -1,4 +1,12 @@
-const AllocationFilters = ({ filters, setFilters }) => {
+import FilterSelect from "../../FilterSelect";
+
+const AllocationFilters = ({
+    filters,
+    setFilters,
+    buildingOptions,
+    departmentOptions,
+    sessionOptions,
+}) => {
     const handleChange = (field, value) => {
         setFilters((prev) => ({
             ...prev,
@@ -6,6 +14,21 @@ const AllocationFilters = ({ filters, setFilters }) => {
             [field]: value,
         }));
     };
+
+    const allocationViewOptions = [
+        {
+            value: "current",
+            label: "Current Allocations",
+        },
+        {
+            value: "history",
+            label: "Allocation History",
+        },
+        {
+            value: "all",
+            label: "All Allocations",
+        },
+    ];
 
     return (
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -21,47 +44,58 @@ const AllocationFilters = ({ filters, setFilters }) => {
                     className="rounded-xl border border-gray-300 px-4 py-2 outline-none focus:border-primary lg:col-span-2"
                 />
 
-                <select
+                <FilterSelect
                     value={filters.building}
-                    onChange={(e) =>
-                        handleChange("building", e.target.value)
+                    onChange={(value) =>
+                        handleChange("building", value)
                     }
-                    className="rounded-xl border border-gray-300 px-3 py-2"
-                >
-                    <option value="">All Buildings</option>
-                </select>
+                    options={[
+                        {
+                            value: "",
+                            label: "All Buildings",
+                        },
+                        ...buildingOptions,
+                    ]}
+                    placeholder="All Buildings"
+                />
 
-                <select
+                <FilterSelect
                     value={filters.department}
-                    onChange={(e) =>
-                        handleChange("department", e.target.value)
+                    onChange={(value) =>
+                        handleChange("department", value)
                     }
-                    className="rounded-xl border border-gray-300 px-3 py-2"
-                >
-                    <option value="">All Departments</option>
-                </select>
+                    options={[
+                        {
+                            value: "",
+                            label: "All Departments",
+                        },
+                        ...departmentOptions,
+                    ]}
+                    placeholder="All Departments"
+                />
 
-                <select
+                <FilterSelect
                     value={filters.session}
-                    onChange={(e) =>
-                        handleChange("session", e.target.value)
+                    onChange={(value) =>
+                        handleChange("session", value)
                     }
-                    className="rounded-xl border border-gray-300 px-3 py-2"
-                >
-                    <option value="">All Sessions</option>
-                </select>
+                    options={[
+                        {
+                            value: "",
+                            label: "All Sessions",
+                        },
+                        ...sessionOptions,
+                    ]}
+                    placeholder="All Sessions"
+                />
 
-                <select
+                <FilterSelect
                     value={filters.view}
-                    onChange={(e) =>
-                        handleChange("view", e.target.value)
+                    onChange={(value) =>
+                        handleChange("view", value)
                     }
-                    className="rounded-xl border border-gray-300 px-3 py-2"
-                >
-                    <option value="current">Current Allocations</option>
-                    <option value="history">Allocation History</option>
-                    <option value="all">All Allocations</option>
-                </select>
+                    options={allocationViewOptions}
+                />
 
             </div>
         </div>

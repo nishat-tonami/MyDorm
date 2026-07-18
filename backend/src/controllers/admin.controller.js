@@ -203,8 +203,8 @@ export const getApplications = async (req, res) => {
         const params = [];
 
         if (statusList.length > 0) {
-           query += ` AND a.status IN (?)`;
-           params.push(statusList);
+            query += ` AND a.status IN (?)`;
+            params.push(statusList);
         }
 
         query += ` ORDER BY a.applied_at ${sortDirection}`;
@@ -504,40 +504,43 @@ export const getDormHierarchy = async (req, res) => {
     try {
         const [rows] = await pool.query(`
             SELECT
-                b.id AS building_id,
-b.name AS building_name,
-b.description,
-b.status AS building_status,
+    b.id AS building_id,
+    b.name AS building_name,
+    b.description,
+    b.status AS building_status,
 
-bl.id AS block_id,
-bl.name AS block_name,
-bl.block_prefix,
-bl.status AS block_status,
+    bl.id AS block_id,
+    bl.name AS block_name,
+    bl.block_prefix,
+    bl.status AS block_status,
 
-r.id AS room_id,
-r.room_number,
-r.floor,
-r.capacity,
-r.status AS room_status,
+    r.id AS room_id,
+    r.room_number,
+    r.floor,
+    r.capacity,
+    r.status AS room_status,
 
-bd.id AS bed_id,
-bd.bed_number,
-bd.status AS bed_status
+    bd.id AS bed_id,
+    bd.bed_number,
+    bd.status AS bed_status
 
-            FROM buildings b
-            LEFT JOIN blocks bl
-                ON bl.building_id = b.id
-            LEFT JOIN rooms r
-                ON r.block_id = bl.id
-            LEFT JOIN beds bd
-                ON bd.room_id = r.id
+FROM buildings b
 
-            ORDER BY
-                b.name,
-                bl.name,
-                r.floor,
-                r.room_number,
-                bd.bed_number;
+LEFT JOIN blocks bl
+    ON bl.building_id = b.id
+
+LEFT JOIN rooms r
+    ON r.block_id = bl.id
+
+LEFT JOIN beds bd
+    ON bd.room_id = r.id
+
+ORDER BY
+    b.name,
+    bl.name,
+    r.floor,
+    r.room_number,
+    bd.bed_number;
         `);
 
         const buildings = [];
@@ -644,6 +647,11 @@ JOIN blocks bl
 
 JOIN buildings bd
     ON bl.building_id = bd.id
+
+WHERE
+    bd.status = 'active'
+AND bl.status = 'active'
+AND r.status = 'active'
 
 ORDER BY
     bd.name,
@@ -885,7 +893,11 @@ export const allocateBed = async (req, res) => {
             JOIN rooms r   ON bd.room_id  = r.id
             JOIN blocks bl ON r.block_id  = bl.id
             JOIN buildings b ON bl.building_id = b.id
-            WHERE bd.id = ? AND bd.status = 'available'
+            WHERE bd.id = ? 
+            AND bd.status = 'available'
+AND r.status = 'active'
+AND bl.status = 'active'
+AND b.status = 'active'
             FOR UPDATE
             `,
             [bed_id]
@@ -977,9 +989,24 @@ export const promoteWaitlistedApplication = async (req, res) => {
         // but it does not reserve that bed.
         const [availableBeds] = await conn.query(
             `
-            SELECT id
-            FROM beds
-            WHERE status = 'available'
+            SELECT bd.id
+
+FROM beds bd
+
+JOIN rooms r
+ON bd.room_id = r.id
+
+JOIN blocks bl
+ON r.block_id = bl.id
+
+JOIN buildings b
+ON bl.building_id = b.id
+
+WHERE
+    bd.status='available'
+AND r.status='active'
+AND bl.status='active'
+AND b.status='active'
             LIMIT 1
             FOR UPDATE
             `

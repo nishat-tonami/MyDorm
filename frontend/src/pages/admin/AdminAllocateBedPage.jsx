@@ -23,6 +23,7 @@ const AdminAllocateBedPage = () => {
     const [selectedBuilding, setSelectedBuilding] = useState("");
     const [selectedBlock, setSelectedBlock] = useState("");
     const [selectedFloor, setSelectedFloor] = useState("");
+    const [bedFilter, setBedFilter] = useState("");
     const [allocating, setAllocating] = useState(false);
     const [confirmOpen, setConfirmOpen] =
         useState(false);
@@ -124,11 +125,24 @@ const AdminAllocateBedPage = () => {
                 )
                 .map((block) => ({
                     ...block,
-                    rooms: block.rooms.filter(
-                        (room) =>
-                            !selectedFloor ||
-                            room.floor === Number(selectedFloor)
-                    ),
+                    rooms: block.rooms
+                        .map((room) => ({
+                            ...room,
+                            beds:
+                                bedFilter === "available"
+                                    ? room.beds.filter(
+                                        (bed) =>
+                                            bed.status ===
+                                            "available"
+                                    )
+                                    : room.beds,
+                        }))
+                        .filter(
+                            (room) =>
+                                (!selectedFloor ||
+                                    room.floor === Number(selectedFloor)) &&
+                                room.beds.length > 0
+                        ),
                 }))
                 .filter((block) => block.rooms.length > 0),
         }))
@@ -175,7 +189,7 @@ const AdminAllocateBedPage = () => {
                                         />
                                     </div>
 
-                                    <div className="w-40">
+                                    <div className="w-34">
                                         <FilterSelect
                                             value={selectedBlock}
                                             onChange={(value) => {
@@ -197,7 +211,7 @@ const AdminAllocateBedPage = () => {
                                         />
                                     </div>
 
-                                    <div className="w-36">
+                                    <div className="w-34">
                                         <FilterSelect
                                             value={selectedFloor}
                                             onChange={setSelectedFloor}
@@ -215,6 +229,23 @@ const AdminAllocateBedPage = () => {
                                             ]}
                                         />
                                     </div>
+                                    <div className="w-38">
+                                        <FilterSelect
+                                            value={bedFilter}
+                                            onChange={setBedFilter}
+                                            placeholder="All Beds"
+                                            options={[
+                                                {
+                                                    label: "All Beds",
+                                                    value: "all",
+                                                },
+                                                {
+                                                    label: "Available Beds",
+                                                    value: "available",
+                                                },
+                                            ]}
+                                        />
+                                    </div>
                                 </div>
 
                                 <div className="flex flex-wrap gap-6 text-sm">
@@ -227,11 +258,6 @@ const AdminAllocateBedPage = () => {
                                     <div className="flex items-center gap-2">
                                         <div className="h-4 w-4 rounded border border-red-500 bg-red-50"></div>
                                         <span>Occupied</span>
-                                    </div>
-
-                                    <div className="flex items-center gap-2">
-                                        <div className="h-4 w-4 rounded border border-yellow-500 bg-yellow-50"></div>
-                                        <span>Maintenance</span>
                                     </div>
 
                                     <div className="flex items-center gap-2">
@@ -255,7 +281,9 @@ const AdminAllocateBedPage = () => {
                                 ))
                             ) : (
                                 <div className="rounded-xl border border-dashed border-gray-300 py-16 text-center text-gray-500">
-                                    No rooms found for the selected filters.
+                                    {bedFilter === "available"
+                                        ? "No available beds found for the selected filters."
+                                        : "No rooms found for the selected filters."}
                                 </div>
                             )}
 
