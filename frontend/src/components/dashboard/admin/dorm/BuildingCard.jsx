@@ -15,6 +15,7 @@ const BuildingCard = ({
     onEdit,
     onDelete,
     onToggleStatus,
+    onToggleBlockStatus,
 }) => {
     const [expanded, setExpanded] = useState(true);
 
@@ -95,6 +96,7 @@ const BuildingCard = ({
                             <BlockCard
                                 key={block.id}
                                 block={block}
+                                onToggleStatus={onToggleBlockStatus}
                             />
                         ))
                     )}

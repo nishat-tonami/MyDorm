@@ -7,6 +7,7 @@ import SectionBox from "../../components/dashboard/SectionBox";
 import BuildingCard from "../../components/dashboard/admin/dorm/BuildingCard";
 import BuildingModal from "../../components/dashboard/admin/dorm/BuildingModal";
 import ConfirmModal from "../../components/dashboard/ConfirmModal";
+import FilterSelect from "../../components/dashboard/FilterSelect";
 
 import { showErrorToast, showSuccessToast } from "../../utils/toast";
 
@@ -24,6 +25,12 @@ const AdminDormManagementPage = () => {
     const [statusModalOpen, setStatusModalOpen] = useState(false);
     const [selectedStatusBuilding, setSelectedStatusBuilding] = useState(null);
     const [updatingStatus, setUpdatingStatus] = useState(false);
+    
+    const [blockStatusModalOpen, setBlockStatusModalOpen] = useState(false);
+    const [selectedBlock, setSelectedBlock] = useState(null);
+    const [updatingBlockStatus, setUpdatingBlockStatus] = useState(false);
+
+    const [statusFilter, setStatusFilter] = useState("all");
 
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [selectedBuilding, setSelectedBuilding] = useState(null);
@@ -81,6 +88,42 @@ const AdminDormManagementPage = () => {
             );
         } finally {
             setUpdatingStatus(false);
+        }
+    };
+
+    const handleToggleBlockStatus = async () => {
+        if (!selectedBlock) return;
+
+        const newStatus =
+            selectedBlock.status === "active"
+                ? "maintenance"
+                : "active";
+
+        try {
+            setUpdatingBlockStatus(true);
+
+            await adminApi.updateBlockStatus(
+                selectedBlock.id,
+                newStatus
+            );
+
+            await fetchDormHierarchy();
+
+            showSuccessToast(
+                `Block marked as ${newStatus}.`
+            );
+
+            setBlockStatusModalOpen(false);
+            setSelectedBlock(null);
+        } catch (err) {
+            console.error(err);
+
+            showErrorToast(
+                err.response?.data?.message ||
+                "Failed to update block status."
+            );
+        } finally {
+            setUpdatingBlockStatus(false);
         }
     };
 
@@ -168,6 +211,48 @@ const AdminDormManagementPage = () => {
     if (loading) {
         return <LoadingState />;
     }
+    
+    const statusOptions = [
+        { value: "all", label: "All Beds" },
+        { value: "available", label: "Available Beds" },
+        { value: "occupied", label: "Occupied Beds" },
+        { value: "maintenance", label: "Maintenance Beds" },
+    ];
+
+    const filteredDorm = dorm
+        .map((building) => {
+            const filteredBlocks = building.blocks
+                .map((block) => {
+                    const filteredRooms = block.rooms
+                        .map((room) => {
+                            const filteredBeds =
+                                statusFilter === "all"
+                                    ? room.beds
+                                    : room.beds.filter(
+                                        (bed) =>
+                                            bed.status === statusFilter
+                                    );
+
+                            return {
+                                ...room,
+                                beds: filteredBeds,
+                            };
+                        })
+                        .filter((room) => room.beds.length);
+
+                    return {
+                        ...block,
+                        rooms: filteredRooms,
+                    };
+                })
+                .filter((block) => block.rooms.length);
+
+            return {
+                ...building,
+                blocks: filteredBlocks,
+            };
+        })
+        .filter((building) => building.blocks.length);
 
     return (
         <>
@@ -176,38 +261,59 @@ const AdminDormManagementPage = () => {
                     title="Buildings"
                     subtitle="Manage buildings, blocks, rooms, and beds."
                     actions={
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setEditingBuilding(null);
-                                setShowBuildingModal(true);
-                            }}
-                            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90"
-                        >
-                            <Plus size={18} />
-                            Add Building
-                        </button>
+                        <div className="flex items-center gap-3">
+                            <div className="w-52">
+                                <FilterSelect
+                                    value={statusFilter}
+                                    onChange={setStatusFilter}
+                                    options={statusOptions}
+                                    placeholder="Filter Status"
+                                />
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setEditingBuilding(null);
+                                    setShowBuildingModal(true);
+                                }}
+                                className="inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-white transition hover:opacity-90"
+                            >
+                                <Plus size={18} />
+                                Add Building
+                            </button>
+                        </div>
                     }
                 >
                     <div className="space-y-6">
-                        {dorm.map((building) => (
-                            <BuildingCard
-                                key={building.id}
-                                building={building}
-                                onEdit={() => {
-                                    setEditingBuilding(building);
-                                    setShowBuildingModal(true);
-                                }}
-                                onDelete={() => {
-                                    setSelectedBuilding(building);
-                                    setDeleteModalOpen(true);
-                                }}
-                                onToggleStatus={(building) => {
-                                    setSelectedStatusBuilding(building);
-                                    setStatusModalOpen(true);
-                                }}
-                            />
-                        ))}
+                        {filteredDorm.length === 0 ? (
+                            <p className="py-10 text-center text-gray-500">
+                                No buildings match the selected filter.
+                            </p>
+                        ) : (
+                            filteredDorm.map((building) => (
+                                <BuildingCard
+                                    key={building.id}
+                                    building={building}
+                                    onEdit={() => {
+                                        setEditingBuilding(building);
+                                        setShowBuildingModal(true);
+                                    }}
+                                    onDelete={() => {
+                                        setSelectedBuilding(building);
+                                        setDeleteModalOpen(true);
+                                    }}
+                                    onToggleStatus={(building) => {
+                                        setSelectedStatusBuilding(building);
+                                        setStatusModalOpen(true);
+                                    }}
+                                    onToggleBlockStatus={(block) => {
+                                        setSelectedBlock(block);
+                                        setBlockStatusModalOpen(true);
+                                    }}
+                                />
+                            ))
+                        )}
                     </div>
                 </SectionBox>
             </div>
@@ -269,6 +375,32 @@ const AdminDormManagementPage = () => {
                 }
                 loading={updatingStatus}
             />
+
+            <ConfirmModal
+                open={blockStatusModalOpen}
+                onClose={() => {
+                    setBlockStatusModalOpen(false);
+                    setSelectedBlock(null);
+                }}
+                onConfirm={handleToggleBlockStatus}
+                title={
+                    selectedBlock?.status === "active"
+                        ? "Mark Block as Maintenance"
+                        : "Restore Block"
+                }
+                message={
+                    selectedBlock?.status === "active"
+                        ? `Are you sure you want to mark "${selectedBlock?.name}" as under maintenance?`
+                        : `Are you sure you want to restore "${selectedBlock?.name}" to active status?`
+                }
+                confirmText={
+                    selectedBlock?.status === "active"
+                        ? "Mark Maintenance"
+                        : "Restore"
+                }
+                loading={updatingBlockStatus}
+            />
+            
         </>
     );
 };

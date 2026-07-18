@@ -30,6 +30,8 @@ const AdminAllocationsPage = () => {
         totalPages: 1,
         total: 0,
     });
+    
+    const [initialLoading, setInitialLoading] = useState(true);
 
     const [selectedAllocation, setSelectedAllocation] = useState(null);
 
@@ -45,7 +47,9 @@ const AdminAllocationsPage = () => {
 
     const fetchAllocations = async () => {
         try {
-            setLoading(true);
+            if (initialLoading) {
+                setLoading(true);
+            }
 
             const { data } = await adminApi.getAllocations(filters);
 
@@ -60,6 +64,7 @@ const AdminAllocationsPage = () => {
             );
         } finally {
             setLoading(false);
+            setInitialLoading(false);
         }
     };
    
@@ -124,11 +129,49 @@ const AdminAllocationsPage = () => {
         }
     };
 
+    const buildingOptions = [
+        ...new Map(
+            allocations.map((allocation) => [
+                allocation.building_id,
+                {
+                    value: String(allocation.building_id),
+                    label: allocation.building_name,
+                },
+            ])
+        ).values(),
+    ];
+
+    const departmentOptions = [
+        ...new Set(
+            allocations.map(
+                (allocation) => allocation.department
+            )
+        ),
+    ]
+        .filter(Boolean)
+        .map((department) => ({
+            value: department,
+            label: department,
+        }));
+
+    const sessionOptions = [
+        ...new Set(
+            allocations.map(
+                (allocation) => allocation.session
+            )
+        ),
+    ]
+        .filter(Boolean)
+        .map((session) => ({
+            value: session,
+            label: session,
+        }));
+
     useEffect(() => {
         fetchAllocations();
     }, [filters]);
 
-    if (loading) {
+    if (initialLoading && loading) {
         return <LoadingState />;
     }
 
@@ -138,6 +181,9 @@ const AdminAllocationsPage = () => {
             <AllocationFilters
                 filters={filters}
                 setFilters={setFilters}
+                buildingOptions={buildingOptions}
+                departmentOptions={departmentOptions}
+                sessionOptions={sessionOptions}
             />
 
             <AllocationTable
