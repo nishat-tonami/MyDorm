@@ -38,7 +38,7 @@ const pageTitles = {
     subtitle: 'View your account and academic information.',
   },
   '/admin/dashboard': {
-    label: 'Admin Dashboard',
+    label: 'Dorm Management',
     subtitle: 'Monitor and manage dormitory operations.',
   },
   '/admin/applications': {

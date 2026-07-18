@@ -59,7 +59,6 @@ export default function DashboardLayout() {
         </div>
       </main>
 
-      {/* Makes existing page grids responsive without editing every page */}
       <style>
         {`
           .student-dashboard-content,

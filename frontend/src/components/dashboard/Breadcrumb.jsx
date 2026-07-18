@@ -22,6 +22,7 @@ const breadcrumbs = {
     titles: {
       '/admin/dashboard': 'Dashboard',
       '/admin/applications': 'Applications',
+      '/admin/dorm': 'Dorm Management',
       '/admin/students': 'Students',
       '/admin/allocations': 'Allocations',
       '/admin/complaints': 'Complaints',
