@@ -77,6 +77,7 @@ const DormManagementModals = ({ manager }) => {
                 onConfirm={handleStatusUpdate}
                 loading={updatingStatus}
                 danger={nextStatus === "maintenance"}
+                zIndex="z-[70]"
                 title={statusTitle}
                 confirmText={
                     nextStatus === "maintenance"
@@ -90,13 +91,32 @@ const DormManagementModals = ({ manager }) => {
                 open={Boolean(selectedRoom)}
                 onClose={closeRoom}
                 room={selectedRoom}
-                buildingName={selectedBuilding?.name}
-                blockName={selectedBlock?.name}
+
+                buildingName={
+                    selectedBuilding?.name
+                }
+                blockName={
+                    selectedBlock?.name
+                }
+
+                buildingStatus={
+                    selectedBuilding?.status
+                }
+                blockStatus={
+                    selectedBlock?.status
+                }
+
                 onToggleRoomStatus={(room) =>
-                    openStatusConfirmation("room", room)
+                    openStatusConfirmation(
+                        "room",
+                        room
+                    )
                 }
                 onToggleBedStatus={(bed) =>
-                    openStatusConfirmation("bed", bed)
+                    openStatusConfirmation(
+                        "bed",
+                        bed
+                    )
                 }
             />
         </>

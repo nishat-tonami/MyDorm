@@ -3,16 +3,48 @@ import {
     Wrench,
 } from "lucide-react"
 
-import Modal from "../../Modal"
-import StatusBadge from "../../StatusBadge"
+import Modal from "../../Modal.jsx"
+import StatusBadge from "../../StatusBadge.jsx"
 
 const BedItem = ({
     bed,
+    bedsLocked,
     onToggleStatus,
 }) => {
-    const occupied = bed.status === "occupied"
+    const occupied =
+        bed.status === "occupied"
+
     const isMaintenance =
         bed.status === "maintenance"
+
+    const disabled =
+        occupied || bedsLocked
+
+    const buttonContent = () => {
+        if (bedsLocked) {
+            return "Inherited Maintenance"
+        }
+
+        if (occupied) {
+            return "Occupied"
+        }
+
+        if (isMaintenance) {
+            return (
+                <>
+                    <RotateCcw size={15} />
+                    Make Available
+                </>
+            )
+        }
+
+        return (
+            <>
+                <Wrench size={15} />
+                Mark Maintenance
+            </>
+        )
+    }
 
     return (
         <div className="flex flex-col gap-3 rounded-xl border border-gray-200 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -22,29 +54,21 @@ const BedItem = ({
                 </p>
 
                 <div className="mt-2">
-                    <StatusBadge status={bed.status} />
+                    <StatusBadge
+                        status={bed.status}
+                    />
                 </div>
             </div>
 
             <button
                 type="button"
-                disabled={occupied}
-                onClick={() => onToggleStatus(bed)}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 px-3.5 py-2 text-sm font-medium text-gray-600 transition hover:border-primary/30 hover:bg-primary/5 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={disabled}
+                onClick={() =>
+                    onToggleStatus(bed)
+                }
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 px-3.5 py-2 text-sm font-medium text-gray-600 transition hover:border-primary/30 hover:bg-primary/5 hover:text-primary disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400 disabled:opacity-70"
             >
-                {occupied ? (
-                    "Occupied"
-                ) : isMaintenance ? (
-                    <>
-                        <RotateCcw size={15} />
-                        Make Available
-                    </>
-                ) : (
-                    <>
-                        <Wrench size={15} />
-                        Mark Maintenance
-                    </>
-                )}
+                {buttonContent()}
             </button>
         </div>
     )
@@ -56,13 +80,25 @@ const RoomDetailsModal = ({
     room,
     buildingName,
     blockName,
+
+    buildingStatus,
+    blockStatus,
+
     onToggleRoomStatus,
     onToggleBedStatus,
 }) => {
     if (!room) return null
 
-    const isMaintenance =
+    const isRoomMaintenance =
         room.status === "maintenance"
+
+    const parentMaintenance =
+        buildingStatus === "maintenance" ||
+        blockStatus === "maintenance"
+
+    const bedsLocked =
+        parentMaintenance ||
+        isRoomMaintenance
 
     return (
         <Modal
@@ -75,35 +111,49 @@ const RoomDetailsModal = ({
                 <div className="flex flex-col gap-4 rounded-2xl bg-gray-50 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <p className="font-medium text-gray-900">
-                            {buildingName} • {blockName}
+                            {buildingName} •{" "}
+                            {blockName}
                         </p>
 
                         <p className="mt-1 text-sm text-gray-500">
-                            Floor {room.floor} • Capacity{" "}
-                            {room.capacity}
+                            Floor {room.floor} •
+                            Capacity {room.capacity}
                         </p>
 
                         <div className="mt-3">
-                            <StatusBadge status={room.status} />
+                            <StatusBadge
+                                status={room.status}
+                            />
                         </div>
                     </div>
 
                     <button
                         type="button"
-                        onClick={() =>
-                            onToggleRoomStatus(room)
+                        disabled={
+                            parentMaintenance
                         }
-                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 transition hover:border-primary/30 hover:text-primary"
+                        onClick={() =>
+                            onToggleRoomStatus(
+                                room
+                            )
+                        }
+                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 transition hover:border-primary/30 hover:text-primary disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 disabled:opacity-70"
                     >
-                        {isMaintenance ? (
-                            <RotateCcw size={16} />
+                        {parentMaintenance ? (
+                            "Inherited Maintenance"
+                        ) : isRoomMaintenance ? (
+                            <>
+                                <RotateCcw
+                                    size={16}
+                                />
+                                Restore Room
+                            </>
                         ) : (
-                            <Wrench size={16} />
+                            <>
+                                <Wrench size={16} />
+                                Mark Room Maintenance
+                            </>
                         )}
-
-                        {isMaintenance
-                            ? "Restore Room"
-                            : "Mark Room Maintenance"}
                     </button>
                 </div>
 
@@ -114,26 +164,35 @@ const RoomDetailsModal = ({
                         </h3>
 
                         <p className="mt-1 text-sm text-gray-500">
-                            Occupied beds cannot be manually moved
-                            into maintenance from this screen.
+                            {bedsLocked
+                                ? "Bed status is controlled by the room, block, or building maintenance status."
+                                : "Occupied beds must be vacated before their maintenance status can be changed."}
                         </p>
                     </div>
 
                     {room.beds?.length ? (
                         <div className="grid gap-3 sm:grid-cols-2">
-                            {room.beds.map((bed) => (
-                                <BedItem
-                                    key={bed.id}
-                                    bed={bed}
-                                    onToggleStatus={
-                                        onToggleBedStatus
-                                    }
-                                />
-                            ))}
+                            {room.beds.map(
+                                (bed) => (
+                                    <BedItem
+                                        key={
+                                            bed.id
+                                        }
+                                        bed={bed}
+                                        bedsLocked={
+                                            bedsLocked
+                                        }
+                                        onToggleStatus={
+                                            onToggleBedStatus
+                                        }
+                                    />
+                                )
+                            )}
                         </div>
                     ) : (
                         <div className="rounded-xl border border-dashed border-gray-300 py-10 text-center text-sm text-gray-500">
-                            No beds found in this room.
+                            No beds found in this
+                            room.
                         </div>
                     )}
                 </div>
