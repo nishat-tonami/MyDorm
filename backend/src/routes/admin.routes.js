@@ -15,7 +15,13 @@ import {
     getBeds,
 } from '../controllers/admin.controller.js';
 
-import { getAllocations, vacateAllocation, getAllocationDetails} from "../controllers/allocation.controller.js";
+import {
+    getAllocations,
+    vacateAllocation,
+    getAllocationDetails,
+    getAvailableAllocationBeds,
+    reassignAllocation,
+} from '../controllers/allocation.controller.js';
 
 import {
     bulkCreateStudents,
@@ -153,24 +159,39 @@ router.put(
 router.get('/dorm', verifyToken, requireRole('admin'), getDormHierarchy);
 
 router.get(
-    "/allocations",
+    '/allocations',
     verifyToken,
     requireRole('admin'),
     getAllocations
 );
 
+// Keep this static route before /allocations/:id.
 router.get(
-    "/allocations/:id",
+    '/allocations/available-beds',
     verifyToken,
-    requireRole("admin"),
+    requireRole('admin'),
+    getAvailableAllocationBeds
+);
+
+router.get(
+    '/allocations/:id',
+    verifyToken,
+    requireRole('admin'),
     getAllocationDetails
 );
 
 router.patch(
-    "/allocations/:id/vacate",
+    '/allocations/:id/vacate',
     verifyToken,
-    requireRole("admin"),
+    requireRole('admin'),
     vacateAllocation
+);
+
+router.patch(
+    '/allocations/:id/reassign',
+    verifyToken,
+    requireRole('admin'),
+    reassignAllocation
 );
 
 router.get(
@@ -179,9 +200,6 @@ router.get(
     requireRole("admin"),
     getBeds
 );
-// =====================================================
-// Notices
-// =====================================================
 
 router.post(
     '/notices',
@@ -210,10 +228,6 @@ router.delete(
     requireRole('admin'),
     deleteNotice
 );
-
-// =====================================================
-// Meal plans
-// =====================================================
 
 router.post(
     '/meal-plans',

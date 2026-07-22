@@ -440,7 +440,8 @@ export const getApplicationDetails = async (req, res) => {
                 ON ai.application_id = a.id
 
             LEFT JOIN allocations al
-            ON al.student_id = s.id
+                ON al.student_id = s.id
+                AND al.status = 'active'
 
             WHERE a.id = ?
             `,
@@ -883,6 +884,22 @@ export const allocateBed = async (req, res) => {
         if (application.status !== 'approved') {
             await conn.rollback();
             return res.status(400).json({ message: 'Only approved applications can be allocated' });
+        }
+
+        const [activeAllocations] = await conn.query(
+            `SELECT id
+             FROM allocations
+             WHERE student_id = ? AND status = 'active'
+             LIMIT 1
+             FOR UPDATE`,
+            [application.student_id]
+        );
+
+        if (activeAllocations.length > 0) {
+            await conn.rollback();
+            return res.status(409).json({
+                message: 'This student already has an active allocation'
+            });
         }
 
         // Lock bed row, get bed + room + block + building info for email

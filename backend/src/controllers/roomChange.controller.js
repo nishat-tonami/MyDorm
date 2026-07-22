@@ -177,9 +177,14 @@ export const approveRoomChange = async (req, res) => {
     const newBed = bedRows[0];
 
     await conn.query(
-      `UPDATE allocations SET status = 'inactive', end_date = CURDATE()
+      `UPDATE allocations
+       SET status = 'inactive',
+           end_date = CURDATE(),
+           end_action = 'room_change',
+           end_reason = ?,
+           ended_by_admin_id = ?
        WHERE student_id = ? AND status = 'active'`,
-      [request.student_id]
+      [request.reason || 'Student room change request approved', req.user.id, request.student_id]
     );
 
     await conn.query(

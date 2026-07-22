@@ -1,226 +1,228 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react'
 
-import { adminApi } from "../../services/adminApi";
-import { showSuccessToast, showErrorToast } from "../../utils/toast";
-import ConfirmModal from "../../components/dashboard/ConfirmModal";
-import LoadingState from "../../components/dashboard/LoadingState";
+import { adminApi } from '../../services/adminApi'
+import { showSuccessToast, showErrorToast } from '../../utils/toast'
+import LoadingState from '../../components/dashboard/LoadingState'
 
-import AllocationFilters from "../../components/dashboard/admin/allocations/AllocationFilters";
-import AllocationTable from "../../components/dashboard/admin/allocations/AllocationTable";
-import ViewAllocationModal from "../../components/dashboard/admin/allocations/ViewAllocationModal";
+import AllocationFilters from '../../components/dashboard/admin/allocations/AllocationFilters'
+import AllocationTable from '../../components/dashboard/admin/allocations/AllocationTable'
+import ViewAllocationModal from '../../components/dashboard/admin/allocations/ViewAllocationModal'
+import VacateAllocationModal from '../../components/dashboard/admin/allocations/VacateAllocationModal'
+import ReassignAllocationModal from '../../components/dashboard/admin/allocations/ReassignAllocationModal'
 
 const AdminAllocationsPage = () => {
-    const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true)
+  const [allocations, setAllocations] = useState([])
 
-    const [allocations, setAllocations] = useState([]);
+  const [filters, setFilters] = useState({
+    search: '',
+    building: '',
+    department: '',
+    session: '',
+    status: '',
+    view: 'current',
+    page: 1,
+    limit: 10,
+  })
 
-    const [filters, setFilters] = useState({
-        search: "",
-        building: "",
-        department: "",
-        session: "",
-        status: "",
-        view: "current",
-        page: 1,
-        limit: 10,
-    });
+  const [selectedAllocation, setSelectedAllocation] = useState(null)
+  const [vacateOpen, setVacateOpen] = useState(false)
+  const [vacating, setVacating] = useState(false)
+  const [reassignOpen, setReassignOpen] = useState(false)
+  const [reassigning, setReassigning] = useState(false)
+  const [viewOpen, setViewOpen] = useState(false)
+  const [viewLoading, setViewLoading] = useState(false)
+  const [selectedAllocationDetails, setSelectedAllocationDetails] = useState(null)
 
-    const [pagination, setPagination] = useState({
-        page: 1,
-        totalPages: 1,
-        total: 0,
-    });
-    
-    const [initialLoading, setInitialLoading] = useState(true);
-
-    const [selectedAllocation, setSelectedAllocation] = useState(null);
-
-    const [vacateOpen, setVacateOpen] = useState(false);
-
-    const [vacating, setVacating] = useState(false);
-
-    const [viewOpen, setViewOpen] = useState(false);
-
-    const [viewLoading, setViewLoading] = useState(false);
-
-    const [selectedAllocationDetails, setSelectedAllocationDetails] = useState(null);
-
-    const fetchAllocations = async () => {
-        try {
-            if (initialLoading) {
-                setLoading(true);
-            }
-
-            const { data } = await adminApi.getAllocations(filters);
-
-            setAllocations(data.allocations);
-            setPagination(data.pagination);
-        } catch (error) {
-            console.error(error);
-
-            showErrorToast(
-                error.response?.data?.error ||
-                "Failed to load allocations."
-            );
-        } finally {
-            setLoading(false);
-            setInitialLoading(false);
-        }
-    };
-   
-    const handleVacate = async () => {
-        if (!selectedAllocation) return;
-
-        try {
-            setVacating(true);
-
-            const { data } =
-                await adminApi.vacateAllocation(selectedAllocation.id);
-
-            showSuccessToast(data.message);
-
-            setVacateOpen(false);
-
-            setSelectedAllocation(null);
-
-            fetchAllocations();
-
-        } catch (error) {
-
-            console.error(error);
-
-            showErrorToast(
-                error.response?.data?.error ||
-                "Failed to vacate allocation."
-            );
-
-        } finally {
-
-            setVacating(false);
-
-        }
-    };
-    
-    const handleView = async (allocation) => {
-        try {
-            setViewOpen(true);
-            setViewLoading(true);
-            setSelectedAllocationDetails(null);
-
-            const { data } = await adminApi.getAllocationDetails(allocation.id);
-
-            setSelectedAllocationDetails(data);
-
-        } catch (error) {
-
-            console.error(error);
-
-            showErrorToast(
-                error.response?.data?.error ||
-                "Failed to load allocation."
-            );
-
-            setViewOpen(false);
-
-        } finally {
-
-            setViewLoading(false);
-
-        }
-    };
-
-    const buildingOptions = [
-        ...new Map(
-            allocations.map((allocation) => [
-                allocation.building_id,
-                {
-                    value: String(allocation.building_id),
-                    label: allocation.building_name,
-                },
-            ])
-        ).values(),
-    ];
-
-    const departmentOptions = [
-        ...new Set(
-            allocations.map(
-                (allocation) => allocation.department
-            )
-        ),
-    ]
-        .filter(Boolean)
-        .map((department) => ({
-            value: department,
-            label: department,
-        }));
-
-    const sessionOptions = [
-        ...new Set(
-            allocations.map(
-                (allocation) => allocation.session
-            )
-        ),
-    ]
-        .filter(Boolean)
-        .map((session) => ({
-            value: session,
-            label: session,
-        }));
-
-    useEffect(() => {
-        fetchAllocations();
-    }, [filters]);
-
-    if (initialLoading && loading) {
-        return <LoadingState />;
+  const refreshAllocations = async () => {
+    try {
+      const { data } = await adminApi.getAllocations(filters)
+      setAllocations(data.allocations)
+    } catch (error) {
+      console.error(error)
+      showErrorToast(
+        error.response?.data?.error || 'Failed to load allocations.'
+      )
     }
+  }
 
-    return (
-        <div className="space-y-8">
+  useEffect(() => {
+    let cancelled = false
 
-            <AllocationFilters
-                filters={filters}
-                setFilters={setFilters}
-                buildingOptions={buildingOptions}
-                departmentOptions={departmentOptions}
-                sessionOptions={sessionOptions}
-            />
+    adminApi
+      .getAllocations(filters)
+      .then(({ data }) => {
+        if (!cancelled) setAllocations(data.allocations)
+      })
+      .catch((error) => {
+        if (cancelled) return
+        console.error(error)
+        showErrorToast(
+          error.response?.data?.error || 'Failed to load allocations.'
+        )
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
 
-            <AllocationTable
-                allocations={allocations}
-                onView={handleView}
-                onVacate={(allocation) => {
-                    setSelectedAllocation(allocation);
-                    setVacateOpen(true);
-                }}
-            />
+    return () => {
+      cancelled = true
+    }
+  }, [filters])
 
-            <ViewAllocationModal
-                open={viewOpen}
-                onClose={() => {
-                    setViewOpen(false);
-                    setSelectedAllocationDetails(null);
-                }}
-                allocation={selectedAllocationDetails}
-                loading={viewLoading}
-            />
+  const closeVacateModal = () => {
+    if (vacating) return
+    setVacateOpen(false)
+    setSelectedAllocation(null)
+  }
 
-            <ConfirmModal
-                open={vacateOpen}
-                title="Vacate Allocation"
-                message="Are you sure you want to vacate this room allocation? The bed will become available again."
-                confirmText="Vacate"
-                confirmVariant="danger"
-                loading={vacating}
-                onConfirm={handleVacate}
-                onClose={() => {
-                    setVacateOpen(false);
-                    setSelectedAllocation(null);
-                }}
-            />
+  const closeReassignModal = () => {
+    if (reassigning) return
+    setReassignOpen(false)
+    setSelectedAllocation(null)
+  }
 
-        </div>
-    );
-};
+  const handleVacate = async (reason) => {
+    if (!selectedAllocation) return
 
-export default AdminAllocationsPage;
+    try {
+      setVacating(true)
+      const { data } = await adminApi.vacateAllocation(
+        selectedAllocation.id,
+        { reason }
+      )
+
+      showSuccessToast(data.message)
+      setVacateOpen(false)
+      setSelectedAllocation(null)
+      await refreshAllocations()
+    } catch (error) {
+      console.error(error)
+      showErrorToast(
+        error.response?.data?.error || 'Failed to vacate allocation.'
+      )
+    } finally {
+      setVacating(false)
+    }
+  }
+
+  const handleReassign = async (payload) => {
+    if (!selectedAllocation) return
+
+    try {
+      setReassigning(true)
+      const { data } = await adminApi.reassignAllocation(
+        selectedAllocation.id,
+        payload
+      )
+
+      showSuccessToast(data.message)
+      setReassignOpen(false)
+      setSelectedAllocation(null)
+      await refreshAllocations()
+    } catch (error) {
+      console.error(error)
+      showErrorToast(
+        error.response?.data?.error || 'Failed to reassign allocation.'
+      )
+    } finally {
+      setReassigning(false)
+    }
+  }
+
+  const handleView = async (allocation) => {
+    try {
+      setViewOpen(true)
+      setViewLoading(true)
+      setSelectedAllocationDetails(null)
+
+      const { data } = await adminApi.getAllocationDetails(allocation.id)
+      setSelectedAllocationDetails(data)
+    } catch (error) {
+      console.error(error)
+      showErrorToast(
+        error.response?.data?.error || 'Failed to load allocation.'
+      )
+      setViewOpen(false)
+    } finally {
+      setViewLoading(false)
+    }
+  }
+
+  const buildingOptions = [
+    ...new Map(
+      allocations.map((allocation) => [
+        allocation.building_id,
+        {
+          value: String(allocation.building_id),
+          label: allocation.building_name,
+        },
+      ])
+    ).values(),
+  ]
+
+  const departmentOptions = [...new Set(allocations.map((item) => item.department))]
+    .filter(Boolean)
+    .map((department) => ({ value: department, label: department }))
+
+  const sessionOptions = [...new Set(allocations.map((item) => item.session))]
+    .filter(Boolean)
+    .map((session) => ({ value: session, label: session }))
+
+  if (loading) return <LoadingState />
+
+  return (
+    <div className="space-y-8">
+      <AllocationFilters
+        filters={filters}
+        setFilters={setFilters}
+        buildingOptions={buildingOptions}
+        departmentOptions={departmentOptions}
+        sessionOptions={sessionOptions}
+      />
+
+      <AllocationTable
+        allocations={allocations}
+        onView={handleView}
+        onReassign={(allocation) => {
+          setSelectedAllocation(allocation)
+          setReassignOpen(true)
+        }}
+        onVacate={(allocation) => {
+          setSelectedAllocation(allocation)
+          setVacateOpen(true)
+        }}
+      />
+
+      <ViewAllocationModal
+        open={viewOpen}
+        onClose={() => {
+          setViewOpen(false)
+          setSelectedAllocationDetails(null)
+        }}
+        allocation={selectedAllocationDetails}
+        loading={viewLoading}
+      />
+
+      <VacateAllocationModal
+        key={`vacate-${selectedAllocation?.id || 'none'}`}
+        open={vacateOpen}
+        onClose={closeVacateModal}
+        allocation={selectedAllocation}
+        onVacate={handleVacate}
+        submitting={vacating}
+      />
+
+      <ReassignAllocationModal
+        key={`reassign-${selectedAllocation?.id || 'none'}`}
+        open={reassignOpen}
+        onClose={closeReassignModal}
+        allocation={selectedAllocation}
+        onReassign={handleReassign}
+        submitting={reassigning}
+      />
+    </div>
+  )
+}
+
+export default AdminAllocationsPage

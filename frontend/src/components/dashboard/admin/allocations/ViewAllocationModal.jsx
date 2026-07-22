@@ -69,7 +69,28 @@ const ViewAllocationModal = ({
                     <Row label="Room" value={allocation.room_number} />
                     <Row label="Bed" value={allocation.bed_number} />
                     <Row label="Allocated" value={formatDate(allocation.start_date)} />
-                    <Row label="Vacated" value={formatDate(allocation.end_date)} />
+                    <Row label="Ended" value={formatDate(allocation.end_date)} />
+
+                    {allocation.status === "inactive" && (
+                        <>
+                            <Row
+                                label="End action"
+                                value={
+                                    allocation.end_action
+                                        ? allocation.end_action.replaceAll("_", " ")
+                                        : "-"
+                                }
+                            />
+                            <Row
+                                label="Reason"
+                                value={allocation.end_reason || "-"}
+                            />
+                            <Row
+                                label="Processed by"
+                                value={allocation.ended_by_name || "-"}
+                            />
+                        </>
+                    )}
 
                     <div className="flex justify-between py-3">
                         <span className="text-gray-500">Status</span>

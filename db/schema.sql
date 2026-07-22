@@ -85,11 +85,13 @@ CREATE TABLE IF NOT EXISTS beds (
 
 CREATE TABLE IF NOT EXISTS applications (
   id         INT AUTO_INCREMENT PRIMARY KEY,
-  student_id INT NOT NULL UNIQUE,
+  student_id INT NOT NULL,
   status     ENUM('pending', 'approved', 'rejected', 'allocated', 'waitlisted') NOT NULL DEFAULT 'pending',
   rejection_reason TEXT NULL,
   applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_applications_student_applied (student_id, applied_at, id),
+  INDEX idx_applications_status (status),
   FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
 );
 
@@ -122,14 +124,20 @@ CREATE TABLE IF NOT EXISTS application_infos (
 
 -- Allocations (no unique_active_bed constraint — handled in transaction)
 CREATE TABLE IF NOT EXISTS allocations (
-  id         INT AUTO_INCREMENT PRIMARY KEY,
-  student_id INT  NOT NULL,
-  bed_id     INT  NOT NULL,
-  status     ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
-  start_date DATE NOT NULL,
-  end_date   DATE,
+  id                  INT AUTO_INCREMENT PRIMARY KEY,
+  student_id          INT NOT NULL,
+  bed_id              INT NOT NULL,
+  status              ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
+  start_date          DATE NOT NULL,
+  end_date            DATE,
+  end_action          ENUM('vacated', 'reassigned', 'room_change') NULL,
+  end_reason          TEXT NULL,
+  ended_by_admin_id   INT NULL,
+  INDEX idx_allocations_student_status (student_id, status),
+  INDEX idx_allocations_bed_status (bed_id, status),
   FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
-  FOREIGN KEY (bed_id)     REFERENCES beds(id)     ON DELETE CASCADE
+  FOREIGN KEY (bed_id) REFERENCES beds(id) ON DELETE CASCADE,
+  FOREIGN KEY (ended_by_admin_id) REFERENCES users(id) ON DELETE SET NULL
 );
 
 -- Room change requests
