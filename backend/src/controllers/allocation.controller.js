@@ -245,30 +245,48 @@ export const getAvailableAllocationBeds = async (req, res) => {
     const [rows] = await pool.query(
       `
       SELECT
-        bd.id AS bed_id,
-        bd.bed_number,
-        r.id AS room_id,
-        r.room_number,
-        r.floor,
-        bl.id AS block_id,
-        bl.name AS block_name,
+      bd.id AS id,
+      bd.id AS bed_id,
+      bd.bed_number,
+      r.id AS room_id,
+      r.room_number,
+      r.floor,
+      bl.id AS block_id,
+      bl.name AS block_name,
+      bl.block_prefix,
+      b.id AS building_id,
+      b.name AS building_name,
+       CONCAT(
+         b.name,
+        ' - Block ',
         bl.block_prefix,
-        b.id AS building_id,
-        b.name AS building_name
-      FROM beds bd
-      JOIN rooms r ON bd.room_id = r.id
-      JOIN blocks bl ON r.block_id = bl.id
-      JOIN buildings b ON bl.building_id = b.id
-      WHERE bd.status = 'available'
-        AND r.status = 'active'
-        AND bl.status = 'active'
-        AND b.status = 'active'
-      ORDER BY
-        b.name,
-        bl.block_prefix,
+        ' - Floor ',
         r.floor,
+        ' - Room ',
         r.room_number,
+        ' - Bed ',
         bd.bed_number
+      ) AS display_name
+    FROM beds bd
+    JOIN rooms r ON bd.room_id = r.id
+    JOIN blocks bl ON r.block_id = bl.id
+    JOIN buildings b ON bl.building_id = b.id
+    WHERE bd.status = 'available'
+     AND r.status = 'active'
+     AND bl.status = 'active'
+     AND b.status = 'active'
+     AND NOT EXISTS (
+       SELECT 1
+       FROM allocations a
+       WHERE a.bed_id = bd.id
+         AND a.status = 'active'
+  )
+   ORDER BY
+    b.name,
+    bl.block_prefix,
+    r.floor,
+    r.room_number,
+    bd.bed_number
       `
     );
 

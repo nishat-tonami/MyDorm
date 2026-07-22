@@ -69,7 +69,6 @@ router.post(
  * as a registration number.
  */
 
-// Download the student-import Excel template
 router.get(
     '/dashboard',
     verifyToken,

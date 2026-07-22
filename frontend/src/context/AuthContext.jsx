@@ -1,65 +1,105 @@
-import { createContext, useState, useContext, useEffect } from 'react';
-import axios from 'axios';
-import axiosInstance, { setAccessToken } from '../api/axiosInstance';
+import {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useState,
+} from 'react';
+import axiosInstance, {
+    refreshSession,
+    setAccessToken,
+    setSessionExpiredHandler,
+} from '../api/axiosInstance';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
     const [accessToken, setAccessTokenState] = useState(null);
     const [user, setUser] = useState(null);
-    const [isLoading, setIsLoading] = useState(true); // true while checking session on load
+    const [isLoading, setIsLoading] = useState(true);
 
-    const login = (token, userData) => {
+    const clearLocalSession = useCallback(() => {
+        setAccessTokenState(null);
+        setUser(null);
+        setAccessToken(null);
+    }, []);
+
+    const login = useCallback((token, userData) => {
         setAccessTokenState(token);
         setUser(userData);
         setAccessToken(token);
-    };
+    }, []);
 
-    const logout = async () => {
+    const logout = useCallback(async () => {
         try {
             await axiosInstance.post('/auth/logout');
-        } catch (err) {
-            // even if the backend call fails (e.g. network issue),
-            // we still clear local state below so the UI doesn't get stuck
+        } catch {
+   
         } finally {
-            setAccessTokenState(null);
-            setUser(null);
-            setAccessToken(null);
+            clearLocalSession();
         }
-    };
-    
-    const updateUser = (updates) => {
-        setUser((prev) => ({ ...prev, ...updates }));
-    };
+    }, [clearLocalSession]);
 
-    // On app load, silently try to refresh — if the user has a valid
-    // refresh token cookie, this logs them back in without showing the modal.
+    const updateUser = useCallback((updates) => {
+        setUser((previousUser) => ({
+            ...previousUser,
+            ...updates,
+        }));
+    }, []);
+
     useEffect(() => {
-        const tryRefresh = async () => {
+        setSessionExpiredHandler(clearLocalSession);
+
+        return () => {
+            setSessionExpiredHandler(null);
+        };
+    }, [clearLocalSession]);
+
+ 
+    useEffect(() => {
+        let cancelled = false;
+
+        const restoreSession = async () => {
             try {
-                const res = await axios.post(
-                    'http://localhost:5000/api/auth/refresh',
-                    {},
-                    { withCredentials: true }
-                );
-                login(res.data.accessToken, res.data.user);
-            } catch (err) {
-                // no valid session — that's fine, just stay logged out
+                const session = await refreshSession();
+
+                if (!cancelled) {
+                    login(session.accessToken, session.user);
+                }
+            } catch {
+                // No valid refresh-token cookie means the user stays logged out.
             } finally {
-                setIsLoading(false);
+                if (!cancelled) {
+                    setIsLoading(false);
+                }
             }
         };
 
-        tryRefresh();
-    }, []);
+        restoreSession();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [login]);
 
     return (
-        <AuthContext.Provider value={{ accessToken, user, login, logout, isLoading, updateUser }}>
+        <AuthContext.Provider
+            value={{
+                accessToken,
+                user,
+                login,
+                logout,
+                isLoading,
+                updateUser,
+            }}
+        >
             {children}
         </AuthContext.Provider>
     );
 }
 
+// AuthProvider and its hook intentionally share this module.
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
     return useContext(AuthContext);
 }
