@@ -117,9 +117,6 @@ router.delete(
     deleteStudent
 );
 
-// =====================================================
-// Applications
-// =====================================================
 
 router.get(
     '/applications',
@@ -192,6 +189,14 @@ router.patch(
     verifyToken,
     requireRole('admin'),
     reassignAllocation
+);
+
+// Compatibility endpoint used by AllocateBedModal.
+router.get(
+    '/beds/available',
+    verifyToken,
+    requireRole('admin'),
+    getAvailableAllocationBeds
 );
 
 router.get(
