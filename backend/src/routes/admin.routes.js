@@ -15,7 +15,13 @@ import {
     getBeds,
 } from '../controllers/admin.controller.js';
 
-import { getAllocations, vacateAllocation, getAllocationDetails} from "../controllers/allocation.controller.js";
+import {
+    getAllocations,
+    vacateAllocation,
+    getAllocationDetails,
+    getAvailableAllocationBeds,
+    reassignAllocation,
+} from '../controllers/allocation.controller.js';
 
 import {
     bulkCreateStudents,
@@ -63,7 +69,6 @@ router.post(
  * as a registration number.
  */
 
-// Download the student-import Excel template
 router.get(
     '/dashboard',
     verifyToken,
@@ -111,9 +116,6 @@ router.delete(
     deleteStudent
 );
 
-// =====================================================
-// Applications
-// =====================================================
 
 router.get(
     '/applications',
@@ -153,24 +155,47 @@ router.put(
 router.get('/dorm', verifyToken, requireRole('admin'), getDormHierarchy);
 
 router.get(
-    "/allocations",
+    '/allocations',
     verifyToken,
     requireRole('admin'),
     getAllocations
 );
 
+// Keep this static route before /allocations/:id.
 router.get(
-    "/allocations/:id",
+    '/allocations/available-beds',
     verifyToken,
-    requireRole("admin"),
+    requireRole('admin'),
+    getAvailableAllocationBeds
+);
+
+router.get(
+    '/allocations/:id',
+    verifyToken,
+    requireRole('admin'),
     getAllocationDetails
 );
 
 router.patch(
-    "/allocations/:id/vacate",
+    '/allocations/:id/vacate',
     verifyToken,
-    requireRole("admin"),
+    requireRole('admin'),
     vacateAllocation
+);
+
+router.patch(
+    '/allocations/:id/reassign',
+    verifyToken,
+    requireRole('admin'),
+    reassignAllocation
+);
+
+// Compatibility endpoint used by AllocateBedModal.
+router.get(
+    '/beds/available',
+    verifyToken,
+    requireRole('admin'),
+    getAvailableAllocationBeds
 );
 
 router.get(
@@ -179,9 +204,6 @@ router.get(
     requireRole("admin"),
     getBeds
 );
-// =====================================================
-// Notices
-// =====================================================
 
 router.post(
     '/notices',
@@ -210,10 +232,6 @@ router.delete(
     requireRole('admin'),
     deleteNotice
 );
-
-// =====================================================
-// Meal plans
-// =====================================================
 
 router.post(
     '/meal-plans',

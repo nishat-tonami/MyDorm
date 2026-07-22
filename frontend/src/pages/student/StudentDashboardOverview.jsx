@@ -174,14 +174,14 @@ export default function StudentDashboardOverview() {
 
   if (loading) return <LoadingState />
 
-  const activeComplaints = complaints.filter(
-    (item) => item.status !== 'resolved'
-  ).length
-
   const latestNotice = notices[0]
   const latestComplaint = complaints[0]
 
   const isAllocated = Boolean(allocation)
+  const canReapply = Boolean(application?.canReapply)
+  const wasVacated =
+    canReapply && application?.lastAllocation?.endAction === 'vacated'
+  const currentStatus = wasVacated ? 'vacated' : application?.status
 
   return (
     <div>
@@ -199,6 +199,8 @@ export default function StudentDashboardOverview() {
             <h2 className="font-heading text-[42px] font-black text-white leading-tight mb-4">
               {isAllocated
                 ? 'Your room is allocated'
+                : canReapply
+                ? 'You can apply for a seat again'
                 : application
                 ? `Your application is ${application.status}`
                 : 'Apply for your dorm seat'}
@@ -207,6 +209,10 @@ export default function StudentDashboardOverview() {
             <p className="text-white/80 text-[15px] leading-relaxed max-w-[520px] mb-7">
               {isAllocated
                 ? 'Your dorm seat has been assigned. You can now view your building, block, room, and bed details.'
+                : canReapply
+                ? application?.lastAllocation?.endReason
+                  ? `Your previous allocation ended: ${application.lastAllocation.endReason}`
+                  : 'Your previous application cycle has ended. You may now submit a new seat application.'
                 : application?.status === 'waitlisted'
                 ? 'You are on the waitlist. We will notify you once a seat becomes available.'
                 : application?.status === 'pending'
@@ -225,6 +231,14 @@ export default function StudentDashboardOverview() {
               >
                 View allocation details
                 <ArrowRight size={16} />
+              </button>
+            ) : canReapply ? (
+              <button
+                onClick={() => navigate('/student/application')}
+                className="inline-flex items-center gap-2 bg-white text-primary hover:bg-[#f8f8f8] rounded-full px-6 py-3 text-sm font-bold transition-colors"
+              >
+                <ClipboardList size={16} />
+                Apply again
               </button>
             ) : application ? (
               <button
@@ -259,7 +273,7 @@ export default function StudentDashboardOverview() {
                   <h3 className="text-[32px] font-black text-[#1a1a1a] capitalize leading-tight">
                     {isAllocated
                       ? `Room ${allocation.room_number}`
-                      : application?.status || 'Not applied'}
+                      : currentStatus || 'Not applied'}
                   </h3>
                 </div>
 
@@ -269,7 +283,7 @@ export default function StudentDashboardOverview() {
                     Allocated
                   </span>
                 ) : (
-                  application && <StatusBadge status={application.status} />
+                  application && <StatusBadge status={currentStatus} />
                 )}
               </div>
 

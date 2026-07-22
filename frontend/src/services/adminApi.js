@@ -1,15 +1,12 @@
 import axiosInstance from "../api/axiosInstance";
 
 export const adminApi = {
-    // =========================
-    // Dashboard
-    // =========================
+
+    //Dashboard
     getDashboardOverview: () =>
         axiosInstance.get("/admin/dashboard"),
 
-    // =========================
     // Applications
-    // =========================
     getApplications: () =>
         axiosInstance.get("/admin/applications"),
 
@@ -28,9 +25,7 @@ export const adminApi = {
             data
         ),
 
-    // =========================
     // Dorm Management
-    // =========================
     getDormHierarchy: () =>
     axiosInstance.get("/admin/dorm"),
 
@@ -66,9 +61,7 @@ updateRoomStatus: (id, status) =>
         { status }
     ),
 
-    // =========================
     // Beds
-    // =========================
     getBeds: () =>
     axiosInstance.get("/admin/beds"),
 
@@ -81,9 +74,7 @@ updateBedStatus: (id, status) =>
         { status }
     ),
 
-    // =========================
     // Allocations
-    // =========================
     getAllocations: (params) =>
         axiosInstance.get("/admin/allocations", {
             params,
@@ -92,12 +83,16 @@ updateBedStatus: (id, status) =>
     getAllocationDetails: (id) =>
         axiosInstance.get(`/admin/allocations/${id}`),
 
-    vacateAllocation: (id) =>
-        axiosInstance.patch(`/admin/allocations/${id}/vacate`),
+    getAvailableAllocationBeds: () =>
+        axiosInstance.get('/admin/allocations/available-beds'),
 
-    // =========================
+    vacateAllocation: (id, data) =>
+        axiosInstance.patch(`/admin/allocations/${id}/vacate`, data),
+
+    reassignAllocation: (id, data) =>
+        axiosInstance.patch(`/admin/allocations/${id}/reassign`, data),
+
     // Complaints
-    // =========================
     getComplaints: () =>
         axiosInstance.get("/admin/complaints"),
 
@@ -110,9 +105,7 @@ updateBedStatus: (id, status) =>
         data
     ),
 
-    // =========================
     // Students
-    // =========================
     createStudent: (payload) =>
         axiosInstance.post("/admin/students", payload),
 

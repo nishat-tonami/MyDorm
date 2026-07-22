@@ -1,13 +1,30 @@
 import axios from 'axios';
 
+const API_BASE_URL =
+    import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
 const axiosInstance = axios.create({
-    baseURL: 'http://localhost:5000/api',
+    baseURL: API_BASE_URL,
     withCredentials: true,
 });
 
-// Plain in-memory variable — lives outside React, so this file
-// (not a component) can still read/write the current access token.
+// Keep refresh calls separate from axiosInstance so a failed refresh request
+// is never intercepted and retried by the same response interceptor.
+const refreshClient = axios.create({
+    baseURL: API_BASE_URL,
+    withCredentials: true,
+});
+
+// Plain in-memory access token. It is intentionally not stored in localStorage.
 let accessToken = null;
+
+// Every request that fails at the same time must wait for the same refresh.
+// This prevents refresh-token rotation from being triggered multiple times.
+let refreshPromise = null;
+
+// AuthContext registers this callback so interceptor-level refresh failures can
+// clear React's user state as well as the in-memory access token.
+let sessionExpiredHandler = null;
 
 export function setAccessToken(token) {
     accessToken = token;
@@ -17,45 +34,85 @@ export function getAccessToken() {
     return accessToken;
 }
 
-// Request interceptor — runs before every outgoing request.
-// Attaches the current access token, if we have one.
+export function setSessionExpiredHandler(handler) {
+    sessionExpiredHandler =
+        typeof handler === 'function' ? handler : null;
+}
+
+const clearClientSession = () => {
+    setAccessToken(null);
+    sessionExpiredHandler?.();
+};
+
+export function refreshSession() {
+    if (!refreshPromise) {
+        refreshPromise = refreshClient
+            .post('/auth/refresh')
+            .then((response) => {
+                const { accessToken: newAccessToken } = response.data;
+
+                if (!newAccessToken) {
+                    throw new Error(
+                        'Refresh response did not include an access token.'
+                    );
+                }
+
+                setAccessToken(newAccessToken);
+                return response.data;
+            })
+            .catch((error) => {
+                clearClientSession();
+                throw error;
+            })
+            .finally(() => {
+                refreshPromise = null;
+            });
+    }
+
+    return refreshPromise;
+}
+
+// Attach the current access token to protected API calls.
 axiosInstance.interceptors.request.use((config) => {
     if (accessToken) {
         config.headers.Authorization = `Bearer ${accessToken}`;
     }
+
     return config;
 });
 
-// Response interceptor — runs after every response.
-// If we get a 401 (expired access token) and haven't already retried
-// this specific request, try refreshing once, then retry the original call.
+// Refresh once when an access token expires. Concurrent 401 responses all wait
+// for refreshSession(), which returns the same in-flight promise.
 axiosInstance.interceptors.response.use(
     (response) => response,
     async (error) => {
         const originalRequest = error.config;
 
-        const isAuthEndpoint =
-            originalRequest.url?.includes('/auth/login') ||
-            originalRequest.url?.includes('/auth/refresh');
+        if (!originalRequest) {
+            return Promise.reject(error);
+        }
 
-        if (error.response?.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
+        const requestUrl = String(originalRequest.url || '');
+        const isAuthEndpoint =
+            requestUrl.includes('/auth/login') ||
+            requestUrl.includes('/auth/refresh');
+
+        if (
+            error.response?.status === 401 &&
+            !originalRequest._retry &&
+            !isAuthEndpoint
+        ) {
             originalRequest._retry = true;
 
             try {
-                const refreshResponse = await axios.post(
-                    'http://localhost:5000/api/auth/refresh',
-                    {},
-                    { withCredentials: true }
-                );
+                const session = await refreshSession();
 
-                const newAccessToken = refreshResponse.data.accessToken;
-                setAccessToken(newAccessToken);
+                originalRequest.headers = originalRequest.headers || {};
+                originalRequest.headers.Authorization =
+                    `Bearer ${session.accessToken}`;
 
-                originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
                 return axiosInstance(originalRequest);
-
             } catch (refreshError) {
-                setAccessToken(null);
                 return Promise.reject(refreshError);
             }
         }

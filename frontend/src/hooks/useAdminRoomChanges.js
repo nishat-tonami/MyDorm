@@ -39,7 +39,11 @@ export default function useAdminRoomChanges() {
     }, [])
 
     useEffect(() => {
-        fetchRequests()
+        const timeoutId = window.setTimeout(() => {
+            fetchRequests()
+        }, 0)
+
+        return () => window.clearTimeout(timeoutId)
     }, [fetchRequests])
 
     useEffect(() => {
@@ -141,10 +145,24 @@ export default function useAdminRoomChanges() {
             setApproveRequest(null)
             await fetchRequests()
         } catch (err) {
+            const responseCode = err.response?.data?.code
+            const staleRequestCodes = new Set([
+                'ROOM_CHANGE_NOT_FOUND',
+                'REQUEST_NOT_PENDING',
+                'NO_ACTIVE_ALLOCATION',
+                'CURRENT_ALLOCATION_CHANGED',
+                'ALLOCATION_CHANGED',
+            ])
+
             showErrorToast(
                 err.response?.data?.message ||
                     'Failed to approve room change request.'
             )
+
+            if (staleRequestCodes.has(responseCode)) {
+                setApproveRequest(null)
+                await fetchRequests()
+            }
         } finally {
             setSubmitting(false)
         }

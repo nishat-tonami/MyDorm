@@ -85,6 +85,7 @@ export default function StudentApplicationPage() {
   const [profile, setProfile] = useState(null)
   const [profileLoading, setProfileLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [showApplicationForm, setShowApplicationForm] = useState(false)
 
   const [form, setForm] = useState({
     father_name: '',
@@ -127,6 +128,24 @@ export default function StudentApplicationPage() {
     }))
   }
 
+  const startNewApplication = () => {
+    setForm({
+      father_name: application?.fatherName || '',
+      father_phone: application?.fatherPhone || '',
+      mother_name: application?.motherName || '',
+      mother_phone: application?.motherPhone || '',
+      guardian_name: application?.guardianName || '',
+      guardian_relation: application?.guardianRelation || '',
+      guardian_phone: application?.guardianPhone || '',
+      present_address: application?.presentAddress || '',
+      permanent_address: application?.permanentAddress || '',
+      blood_group: application?.bloodGroup || '',
+      medical_condition: application?.medicalCondition || '',
+      declaration_accepted: false,
+    })
+    setShowApplicationForm(true)
+  }
+
   const handleSubmitApplication = async (e) => {
     e.preventDefault()
 
@@ -147,6 +166,7 @@ export default function StudentApplicationPage() {
       )
 
       await refresh()
+      setShowApplicationForm(false)
     } catch (err) {
       showErrorToast(
         err.response?.data?.message || 'Failed to submit application.'
@@ -158,25 +178,57 @@ export default function StudentApplicationPage() {
 
   if (loading || profileLoading) return <LoadingState />
 
+  const showForm = !application || showApplicationForm
+  const wasVacated =
+    Boolean(application?.canReapply) &&
+    application?.lastAllocation?.endAction === 'vacated'
+  const currentStatus = wasVacated ? 'vacated' : application?.status
+
   return (
     <div className="space-y-6">
       <SectionBox
         title="Application "
         subtitle="Apply for a dorm seat and track your current application status."
       >
-        {application ? (
+        {!showForm && application ? (
           <div className="space-y-6">
             <div className="bg-[#fdfafa] border border-[#f0eaea] rounded-2xl p-6 flex items-center justify-between">
               <div>
-                <p className="text-sm text-[#888] mb-1">Current status</p>
+                <p className="text-sm text-[#888] mb-1">Current seat status</p>
 
                 <h3 className="text-[30px] font-black text-[#1a1a1a] capitalize">
-                  {application.status}
+                  {currentStatus?.replaceAll('_', ' ')}
                 </h3>
               </div>
 
-              <StatusBadge status={application.status} />
+              <StatusBadge status={currentStatus} />
             </div>
+
+            {application.canReapply && (
+              <div className="rounded-2xl border border-green-200 bg-green-50 p-5">
+                <p className="text-sm font-black text-green-800">
+                  You can submit a new seat application.
+                </p>
+                <p className="mt-2 text-sm leading-6 text-green-700">
+                  {application.lastAllocation?.endAction === 'vacated'
+                    ? 'Your previous allocation was vacated by the dorm administration.'
+                    : 'Your previous application cycle has ended.'}
+                </p>
+                {application.lastAllocation?.endReason && (
+                  <p className="mt-2 text-sm text-green-800">
+                    <span className="font-bold">Reason:</span>{' '}
+                    {application.lastAllocation.endReason}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={startNewApplication}
+                  className="mt-4 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover"
+                >
+                  Apply Again
+                </button>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-4">
               <ReadOnlyInfo
@@ -188,6 +240,13 @@ export default function StudentApplicationPage() {
                 label="Applied at"
                 value={formatDate(application.appliedAt || application.applied_at)}
               />
+
+              {wasVacated && (
+                <ReadOnlyInfo
+                  label="Previous application status"
+                  value={application.status}
+                />
+              )}
             </div>
 
             {application.rejectionReason && (
@@ -275,6 +334,24 @@ export default function StudentApplicationPage() {
           </div>
         ) : (
           <form onSubmit={handleSubmitApplication} className="space-y-6">
+            {application && showApplicationForm && (
+              <div className="flex flex-col gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-black text-[#1a1a1a]">New application</p>
+                  <p className="mt-1 text-sm text-[#666]">
+                    Your previous information has been copied. Review it before submitting.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowApplicationForm(false)}
+                  className="rounded-full border border-primary px-4 py-2 text-sm font-semibold text-primary transition hover:bg-white"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+
             <div>
               <h3 className="text-lg font-black text-[#1a1a1a] mb-4">
                 Student Information

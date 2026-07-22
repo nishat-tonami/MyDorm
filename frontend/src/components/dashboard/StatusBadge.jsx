@@ -6,6 +6,7 @@ export default function StatusBadge({ status }) {
     rejected: "bg-red-50 text-red-700",
     allocated: "bg-blue-50 text-blue-700",
     waitlisted: "bg-purple-50 text-purple-700",
+    vacated: "bg-gray-100 text-gray-700",
 
     // Complaints
     in_progress: "bg-blue-50 text-blue-700",
@@ -19,7 +20,6 @@ export default function StatusBadge({ status }) {
     // Beds
     available: "bg-green-50 text-green-700",
     occupied: "bg-red-50 text-red-700",
-    maintenance: "bg-orange-50 text-orange-700",
   };
 
   return (

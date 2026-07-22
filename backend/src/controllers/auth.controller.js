@@ -79,37 +79,60 @@ export const login = async (req, res) => {
 export const refresh = async (req, res) => {
     const rawToken = req.cookies.refreshToken;
 
-    if (!rawToken)
+    if (!rawToken) {
         return res.status(401).json({ error: 'No refresh token' });
+    }
+
+    let conn;
 
     try {
+        conn = await pool.getConnection();
         const tokenHash = crypto
             .createHash('sha256')
             .update(rawToken)
             .digest('hex');
 
-        const [rows] = await pool.query(
-            `SELECT rt.*, u.is_active
+        await conn.beginTransaction();
+
+        // Lock the presented token row until rotation is complete. This stops
+        // two backend requests from both rotating the same active token.
+        const [rows] = await conn.query(
+            `SELECT
+                rt.id AS refresh_token_id,
+                rt.user_id,
+                rt.family_id,
+                rt.status AS token_status,
+                rt.expires_at,
+                u.login_id,
+                u.name,
+                u.email,
+                u.role,
+                u.is_default_password,
+                u.is_active,
+                u.created_at
              FROM refresh_tokens rt
              JOIN users u ON rt.user_id = u.id
-             WHERE rt.token_hash = ?`,
+             WHERE rt.token_hash = ?
+             FOR UPDATE`,
             [tokenHash]
         );
 
         const tokenRow = rows[0];
 
         if (!tokenRow) {
+            await conn.rollback();
             res.clearCookie('refreshToken');
             return res.status(401).json({ error: 'Invalid refresh token' });
         }
 
         if (!tokenRow.is_active) {
-            await pool.query(
+            await conn.query(
                 `UPDATE refresh_tokens
                  SET status = 'revoked'
                  WHERE family_id = ?`,
                 [tokenRow.family_id]
             );
+            await conn.commit();
 
             res.clearCookie('refreshToken');
             return res.status(403).json({
@@ -117,26 +140,31 @@ export const refresh = async (req, res) => {
             });
         }
 
-        if (new Date(tokenRow.expires_at) < new Date()) {
+        if (new Date(tokenRow.expires_at) <= new Date()) {
+            await conn.query(
+                `UPDATE refresh_tokens
+                 SET status = 'revoked'
+                 WHERE id = ?`,
+                [tokenRow.refresh_token_id]
+            );
+            await conn.commit();
+
             res.clearCookie('refreshToken');
             return res.status(401).json({
                 error: 'Refresh token expired, please log in again'
             });
         }
 
-        if (
-            tokenRow.status === 'rotated' ||
-            tokenRow.status === 'revoked'
-        ) {
-            await pool.query(
+        if (tokenRow.token_status !== 'active') {
+            await conn.query(
                 `UPDATE refresh_tokens
                  SET status = 'revoked'
                  WHERE family_id = ?`,
                 [tokenRow.family_id]
             );
+            await conn.commit();
 
             res.clearCookie('refreshToken');
-
             return res.status(401).json({
                 error: 'Session compromised, please log in again'
             });
@@ -148,14 +176,18 @@ export const refresh = async (req, res) => {
             .update(newRawToken)
             .digest('hex');
 
-        await pool.query(
+        const [rotationResult] = await conn.query(
             `UPDATE refresh_tokens
              SET status = 'rotated'
-             WHERE id = ?`,
-            [tokenRow.id]
+             WHERE id = ? AND status = 'active'`,
+            [tokenRow.refresh_token_id]
         );
 
-        await pool.query(
+        if (rotationResult.affectedRows !== 1) {
+            throw new Error('Refresh token rotation conflict');
+        }
+
+        await conn.query(
             `INSERT INTO refresh_tokens
              (user_id, role, token_hash, family_id, status, expires_at, user_agent)
              VALUES (?, ?, ?, ?, 'active', ?, ?)`,
@@ -169,20 +201,6 @@ export const refresh = async (req, res) => {
             ]
         );
 
-        const [userRows] = await pool.query(
-            `SELECT id, login_id, name, email , role, is_default_password, is_active , created_at
-             FROM users
-             WHERE id = ?`,
-            [tokenRow.user_id]
-        );
-
-        if (userRows.length === 0 || !userRows[0].is_active) {
-            res.clearCookie('refreshToken');
-            return res.status(401).json({
-                error: 'Account no longer active'
-            });
-        }
-
         const accessToken = jwt.sign(
             {
                 userId: tokenRow.user_id,
@@ -191,6 +209,8 @@ export const refresh = async (req, res) => {
             process.env.JWT_SECRET,
             { expiresIn: '15m' }
         );
+
+        await conn.commit();
 
         res.cookie('refreshToken', newRawToken, {
             httpOnly: true,
@@ -202,26 +222,36 @@ export const refresh = async (req, res) => {
         return res.json({
             accessToken,
             user: {
-                id: userRows[0].id,
-                login_id: userRows[0].login_id,
-                name: userRows[0].name,
-                email: userRows[0].email,
-                role: userRows[0].role,
+                id: tokenRow.user_id,
+                login_id: tokenRow.login_id,
+                name: tokenRow.name,
+                email: tokenRow.email,
+                role: tokenRow.role,
                 is_default_password: Boolean(
-                userRows[0].is_default_password
-            ),
-                is_active: Boolean(
-               userRows[0].is_active
-            ),  
-                created_at: userRows[0].created_at
+                    tokenRow.is_default_password
+                ),
+                is_active: Boolean(tokenRow.is_active),
+                created_at: tokenRow.created_at
             }
         });
-
     } catch (err) {
+        if (conn) {
+            try {
+                await conn.rollback();
+            } catch (rollbackError) {
+                console.error(
+                    'Refresh rollback failed:',
+                    rollbackError.message
+                );
+            }
+        }
+
+        console.error('Refresh failed:', err.message);
         return res.status(500).json({
-            message: 'Server error',
-            error: err.message
+            message: 'Server error'
         });
+    } finally {
+        conn?.release();
     }
 };
 
