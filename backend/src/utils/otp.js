@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import { randomInt } from 'node:crypto';
 import pool from '../config/db.js';
 import { sendMail } from './mailer.js';
 
@@ -29,7 +30,7 @@ export const createAndSendOtp = async ({
         throw error;
     }
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = randomInt(100000, 1000000).toString();
 
     const otpHash = await bcrypt.hash(otp, 10);
 

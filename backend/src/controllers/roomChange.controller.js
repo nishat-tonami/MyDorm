@@ -94,7 +94,7 @@ export const getAllRoomChangeRequests = async (req, res) => {
   }
 };
 
-// Admin gets available beds (optionally filtered using building id and block id)
+// Admin gets beds that are safe to allocate for a room change.
 export const getAvailableBeds = async (req, res) => {
   const { building_id, block_id, floor } = req.query;
 
@@ -108,18 +108,27 @@ export const getAvailableBeds = async (req, res) => {
       JOIN blocks bl    ON ro.block_id    = bl.id
       JOIN buildings bu ON bl.building_id = bu.id
       WHERE b.status = 'available'
+        AND ro.status = 'active'
+        AND bl.status = 'active'
+        AND bu.status = 'active'
+        AND NOT EXISTS (
+          SELECT 1
+          FROM allocations active_allocation
+          WHERE active_allocation.bed_id = b.id
+            AND active_allocation.status = 'active'
+        )
     `;
     const params = [];
 
-    if(building_id) {
+    if (building_id) {
       query += ' AND bu.id = ?';
       params.push(building_id);
     }
-    if(block_id) {
+    if (block_id) {
       query += ' AND bl.id = ?';
       params.push(block_id);
     }
-    if(floor) {
+    if (floor) {
       query += ' AND ro.floor = ?';
       params.push(floor);
     }
@@ -127,86 +136,203 @@ export const getAvailableBeds = async (req, res) => {
     query += ' ORDER BY bu.name, bl.block_prefix, ro.floor, ro.room_number, b.bed_number';
 
     const [rows] = await pool.query(query, params);
-    res.json(rows);
+    return res.json(rows);
   } catch (err) {
-    res.status(500).json({ message: 'Server error', error: err.message });
+    console.error(err);
+    return res.status(500).json({ message: 'Failed to load available beds.' });
   }
 };
 
-// Admin approves room change & assigns new bed
+// Admin approves a pending request and moves the student transactionally.
 export const approveRoomChange = async (req, res) => {
-  const { id } = req.params;
-  const { new_bed_id } = req.body;
+  const requestId = Number(req.params.id);
+  const newBedId = Number(req.body.new_bed_id);
 
-  if(!new_bed_id)
-    return res.status(400).json({ message: 'new_bed_id is required' });
+  if (!Number.isInteger(requestId) || requestId <= 0) {
+    return res.status(400).json({ message: 'A valid room change request id is required.' });
+  }
+
+  if (!Number.isInteger(newBedId) || newBedId <= 0) {
+    return res.status(400).json({ message: 'A valid new_bed_id is required.' });
+  }
 
   const conn = await pool.getConnection();
+  let request;
+  let newBed;
 
   try {
     await conn.beginTransaction();
 
+    // Lock the request first so two admins cannot approve it together.
     const [requestRows] = await conn.query(
-      `SELECT r.*, u.email, u.name
+      `SELECT
+         r.id,
+         r.student_id,
+         r.current_bed_id,
+         r.reason,
+         r.status,
+         u.email,
+         u.name
        FROM room_change_requests r
        JOIN students s ON r.student_id = s.id
-       JOIN users u    ON s.user_id    = u.id
-       WHERE r.id = ? AND r.status = 'pending'`,
-      [id]
+       JOIN users u ON s.user_id = u.id
+       WHERE r.id = ?
+       FOR UPDATE`,
+      [requestId]
     );
+
     if (requestRows.length === 0) {
       await conn.rollback();
-      return res.status(404).json({ message: 'Pending room change request not found' });
+      return res.status(404).json({
+        code: 'ROOM_CHANGE_NOT_FOUND',
+        message: 'Room change request not found.',
+      });
     }
-    const request = requestRows[0];
 
-    const [bedRows] = await conn.query(
-      `SELECT b.id, b.bed_number, ro.room_number, bl.block_prefix, bu.name AS building_name
-       FROM beds b
-       JOIN rooms ro     ON b.room_id      = ro.id
-       JOIN blocks bl    ON ro.block_id    = bl.id
-       JOIN buildings bu ON bl.building_id = bu.id
-       WHERE b.id = ? AND b.status = 'available'
-       FOR UPDATE`,
-      [new_bed_id]
-    );
-    if(bedRows.length === 0) {
+    request = requestRows[0];
+
+    if (request.status !== 'pending') {
       await conn.rollback();
-      return res.status(400).json({ message: 'Selected bed is not available' });
+      return res.status(409).json({
+        code: 'REQUEST_NOT_PENDING',
+        message: 'This room change request has already been processed.',
+      });
     }
-    const newBed = bedRows[0];
 
-    await conn.query(
+    // The student must still have the same active allocation recorded by the request.
+    const [allocationRows] = await conn.query(
+      `SELECT id, student_id, bed_id, status
+       FROM allocations
+       WHERE student_id = ? AND status = 'active'
+       ORDER BY id DESC
+       LIMIT 1
+       FOR UPDATE`,
+      [request.student_id]
+    );
+
+    if (allocationRows.length === 0) {
+      await conn.rollback();
+      return res.status(409).json({
+        code: 'NO_ACTIVE_ALLOCATION',
+        message: 'The student no longer has an active allocation. Refresh the request list.',
+      });
+    }
+
+    const currentAllocation = allocationRows[0];
+
+    if (Number(currentAllocation.bed_id) !== Number(request.current_bed_id)) {
+      await conn.rollback();
+      return res.status(409).json({
+        code: 'CURRENT_ALLOCATION_CHANGED',
+        message: 'The student’s current allocation has changed since this request was submitted.',
+      });
+    }
+
+    if (newBedId === Number(currentAllocation.bed_id)) {
+      await conn.rollback();
+      return res.status(400).json({
+        code: 'SAME_BED',
+        message: 'Please select a different bed from the student’s current bed.',
+      });
+    }
+
+    // Lock and re-check the destination bed and its full hierarchy.
+    const [bedRows] = await conn.query(
+      `SELECT
+         b.id,
+         b.bed_number,
+         ro.room_number,
+         ro.floor,
+         bl.block_prefix,
+         bu.name AS building_name
+       FROM beds b
+       JOIN rooms ro ON b.room_id = ro.id
+       JOIN blocks bl ON ro.block_id = bl.id
+       JOIN buildings bu ON bl.building_id = bu.id
+       WHERE b.id = ?
+         AND b.status = 'available'
+         AND ro.status = 'active'
+         AND bl.status = 'active'
+         AND bu.status = 'active'
+         AND NOT EXISTS (
+           SELECT 1
+           FROM allocations existing_allocation
+           WHERE existing_allocation.bed_id = b.id
+             AND existing_allocation.status = 'active'
+         )
+       FOR UPDATE`,
+      [newBedId]
+    );
+
+    if (bedRows.length === 0) {
+      await conn.rollback();
+      return res.status(409).json({
+        code: 'BED_UNAVAILABLE',
+        message: 'The selected bed is no longer available. Please choose another bed.',
+      });
+    }
+
+    newBed = bedRows[0];
+
+    const [endAllocationResult] = await conn.query(
       `UPDATE allocations
        SET status = 'inactive',
            end_date = CURDATE(),
            end_action = 'room_change',
            end_reason = ?,
            ended_by_admin_id = ?
-       WHERE student_id = ? AND status = 'active'`,
-      [request.reason || 'Student room change request approved', req.user.id, request.student_id]
+       WHERE id = ? AND status = 'active'`,
+      [request.reason || 'Student room change request approved', req.user.id, currentAllocation.id]
     );
+
+    if (endAllocationResult.affectedRows !== 1) {
+      await conn.rollback();
+      return res.status(409).json({
+        code: 'ALLOCATION_CHANGED',
+        message: 'The active allocation changed while this request was being processed.',
+      });
+    }
 
     await conn.query(
       `UPDATE beds SET status = 'available' WHERE id = ?`,
-      [request.current_bed_id]
+      [currentAllocation.bed_id]
     );
 
-    await conn.query(
+    const [insertResult] = await conn.query(
       `INSERT INTO allocations (student_id, bed_id, status, start_date)
        VALUES (?, ?, 'active', CURDATE())`,
-      [request.student_id, new_bed_id]
+      [request.student_id, newBedId]
     );
 
-    await conn.query(
-      `UPDATE beds SET status = 'occupied' WHERE id = ?`,
-      [new_bed_id]
+    const [occupyBedResult] = await conn.query(
+      `UPDATE beds
+       SET status = 'occupied'
+       WHERE id = ? AND status = 'available'`,
+      [newBedId]
     );
 
-    await conn.query(
-      `UPDATE room_change_requests SET status = 'approved' WHERE id = ?`,
-      [id]
+    if (occupyBedResult.affectedRows !== 1) {
+      await conn.rollback();
+      return res.status(409).json({
+        code: 'BED_UNAVAILABLE',
+        message: 'The selected bed became unavailable. Please choose another bed.',
+      });
+    }
+
+    const [requestUpdateResult] = await conn.query(
+      `UPDATE room_change_requests
+       SET status = 'approved'
+       WHERE id = ? AND status = 'pending'`,
+      [requestId]
     );
+
+    if (requestUpdateResult.affectedRows !== 1) {
+      await conn.rollback();
+      return res.status(409).json({
+        code: 'REQUEST_NOT_PENDING',
+        message: 'This room change request was already processed by another admin.',
+      });
+    }
 
     await conn.commit();
 
@@ -214,17 +340,24 @@ export const approveRoomChange = async (req, res) => {
       await sendMail(
         request.email,
         'Room Change Approved',
-        `Dear ${request.name},\n\nYour room change request has been approved.\n\nNew allocation: Room ${newBed.room_number}, Block ${newBed.block_prefix}, Bed ${newBed.bed_number}, ${newBed.building_name}.\n\nRegards,\nMyDorm Administration`
+        `Dear ${request.name},\n\nYour room change request has been approved.\n\nNew allocation: Room ${newBed.room_number}, Block ${newBed.block_prefix}, Floor ${newBed.floor}, Bed ${newBed.bed_number}, ${newBed.building_name}.\n\nRegards,\nMyDorm Administration`
       );
     } catch (mailErr) {
       console.error('Room change approval email failed:', mailErr.message);
     }
 
-    res.json({ message: 'Room change approved successfully' });
-
+    return res.json({
+      message: 'Room change approved successfully.',
+      allocation: {
+        id: insertResult.insertId,
+        student_id: request.student_id,
+        bed_id: newBedId,
+      },
+    });
   } catch (err) {
     await conn.rollback();
-    res.status(500).json({ message: 'Server error', error: err.message });
+    console.error(err);
+    return res.status(500).json({ message: 'Failed to approve room change request.' });
   } finally {
     conn.release();
   }
